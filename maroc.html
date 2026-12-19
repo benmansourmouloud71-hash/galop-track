@@ -172,17 +172,19 @@
               <th>#</th>
               <th>cheval</th>
               <th>jockey</th>
+              <th>J/H</th>
               <th>place/partants</th>
+              <th>place%</th>
               <th>date</th>
               <th>prix</th>
               <th>hippodrome</th>
               <th>distance</th>
               <th>temps</th>
-              <th>ecart (تراكمي)</th>
+              <th>مجمع الفجوات التراكمية (ecarts)</th>
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -362,7 +364,6 @@
         return Number.isNaN(n) ? 0 : n;
       }
 
-      // حساب الفجوات التراكمية من الفائز حتى مركز الحصان في السباق
       function computeRaceCumulativeGap(entry) {
         const pp = parsePlacePartants(entry?.placePartants);
         const place = pp.place;
@@ -374,7 +375,6 @@
         const parts = raw.toUpperCase().match(/(?:LOIN|ARR|TBE|DIS|NP|LONGE(?:\s+\d+(?:[.,]\d+)?)?|NEZ(?:\s+\d+\/\d+)?|ENC(?:\s+\d+\/\d+)?|CTE|CT|TETE|TÊTE|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)/g) || [];
         if (!parts.length) return { lengths: null, label: raw, isFar: false };
 
-        // إذا كان عدد العناصر يطابق أو يتجاوز (place - 1) نجمع التراكم حتى place - 1
         const stepsCount = (place && place >= 2) ? Math.min(parts.length, place - 1) : parts.length;
         let sum = 0;
         for (let i = 0; i < stepsCount; i++) {
@@ -452,8 +452,15 @@
           bapLabel = `${Math.round(bapScore)}%`;
           myLabel = `${Math.round(myScore)}%`;
         }
+        const currentJockey = cleanVal(latest.jockey);
+        const jockeyKey = normKey(currentJockey);
+        const jCount = (currentJockey !== "-")
+          ? entries.filter(e => normKey(e.jockey) === jockeyKey).length
+          : 0;
+        const jRatioLabel = entries.length ? `${jCount}/${entries.length}` : "-";
+
         const date = cleanVal(latest.date);
-        return { count: entries.length, latest, bapLabel, bapScore, myLabel, myScore, date, dateScore: parseDateScore(date), prix: cleanVal(latest.prix) };
+        return { count: entries.length, latest, bapLabel, bapScore, myLabel, myScore, jRatioLabel, date, dateScore: parseDateScore(date), prix: cleanVal(latest.prix) };
       }
 
       function invalidateMaps() {
@@ -589,27 +596,33 @@
       function renderLineup() {
         const tbody = el("lineupParticipantsBody");
         if (!todayLineupItems.length) {
-          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
         }
         let matched = 0;
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, st: getHorseStats(h) }; }
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, bapLabel: "-", myScore: -1 } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, bapLabel: "-", jRatioLabel: "-", myScore: -1 } };
         });
         items.sort((a, b) => lineupReverseOrder ? ((a.st.myScore ?? -1) - (b.st.myScore ?? -1)) : ((b.st.myScore ?? -1) - (a.st.myScore ?? -1)));
         tbody.innerHTML = items.map(x => {
-          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="8" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
+          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="10" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
-          const cum = computeRaceCumulativeGap(l);
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
             <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td>
-            <td>${esc(l.jockey)}</td><td>${esc(l.placePartants)} (${esc(x.st.bapLabel)})</td><td>${esc(l.date)}</td>
-            <td>${renderPrixText(l.prix)}</td><td>${esc(l.hippodrome)}</td><td>${esc(l.distance)}</td>
-            <td>${esc(l.temps)}</td><td>${esc(cum.label)} <span class="cumul-sub">(${esc(l.ecart)})</span></td>
-          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 10) : ""}`;
+            <td>${esc(l.jockey)}</td>
+            <td>${esc(x.st.jRatioLabel)}</td>
+            <td>${esc(l.placePartants)}</td>
+            <td>${esc(x.st.bapLabel)}</td>
+            <td>${esc(l.date)}</td>
+            <td>${renderPrixText(l.prix)}</td>
+            <td>${esc(l.hippodrome)}</td>
+            <td>${esc(l.distance)}</td>
+            <td>${esc(l.temps)}</td>
+            <td>${renderEcartsPool(x.horse.entries)}</td>
+          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 12) : ""}`;
         }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
       }
