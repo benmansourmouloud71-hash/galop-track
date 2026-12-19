@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -48,7 +49,7 @@
     .editable-note { display: inline-block; min-width: 56px; padding: 2px 6px; border-radius: 4px; outline: none; border: 1px dashed rgba(56, 189, 248, 0.45); background: #090f1d; }
     .table-wrap { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--border); background: #090f1d; max-height: 70vh; }
     table.data-table { width: max-content; min-width: 100%; border-collapse: collapse; direction: ltr; text-align: left; font-family: monospace; font-size: 12px; }
-    table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; }
+    table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; min-width: 90px; height: 36px; }
     table.data-table > tbody > tr > td { padding: 8px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid #334155; white-space: nowrap; background: #0d1527; }
     .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
     .log-row td { background: #070c18; color: #cbd5e1; font-size: 11px; padding: 8px 10px; }
@@ -94,7 +95,7 @@
           <label class="card-label">عرض السجلات (للفئة النشطة):</label>
           <div class="btns" style="margin-top:0;">
             <button type="button" id="toggleAllLogsBtn" class="btn">إظهار/إخفاء كل السجلات</button>
-            <button type="button" id="sortPlaceBestBtn" class="btn warn">فرز بالأفضل (مراكز/مشاركين)</button>
+            <button type="button" id="sortPlaceBestBtn" class="btn warn">فرز بالأفضل (مركز/مشاركين)</button>
           </div>
         </div>
       </div>
@@ -108,7 +109,7 @@
         <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
       </div>
 
-      <textarea id="pipeTextInput" class="textarea" placeholder="مثال:&#10;1 ATLAS | 2/14 | 60000 | 2/10/20&#10;أو:&#10;1 | ATLAS | 2/14 | 60000 | 2/10/20"></textarea>
+      <textarea id="pipeTextInput" class="textarea" placeholder="ترتيب السجل: رقم الخيل | اسمه | مركز/عدد مشاركين | الثمن | التاريخ&#10;مثال: 1 | ATLAS | 2/14 | 60000 | 02/10/2026"></textarea>
 
       <div class="btns">
         <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
@@ -148,8 +149,8 @@
       </div>
 
       <div class="panel-card">
-        <label class="card-label" for="todayLineupInput">الصق أسماء مشاركي اليوم (برقم + الاسم + الفارس):</label>
-        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="1 ATLAS           T.PICCONE&#10;2 SOUSS           C.DEMURO"></textarea>
+        <label class="card-label" for="todayLineupInput">الصق أسماء مشاركي اليوم (رقم + اسم الحصان):</label>
+        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="1 ATLAS&#10;2 SOUSS"></textarea>
       </div>
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
@@ -161,12 +162,12 @@
         <table class="data-table">
           <thead>
             <tr>
-              <th># <span class="sep">|</span></th>
-              <th>cheval <span class="sep">|</span></th>
-              <th>place/partants <span class="sep">|</span></th>
-              <th>prix <span class="sep">|</span></th>
-              <th>date <span class="sep">|</span></th>
-              <th>ملاحظة <span class="sep">|</span></th>
+              <th>رقم الخيل</th>
+              <th>الاسم</th>
+              <th>مركز/عدد مشاركين</th>
+              <th>الثمن</th>
+              <th>التاريخ</th>
+              <th>ملاحظة</th>
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
@@ -187,7 +188,7 @@
       </div>
 
       <div class="pager-bar">
-        <input type="text" id="unifiedSearchInput" class="search-box-inline" placeholder="بحث فوري (N° / cheval / place/partants / prix / date)..." />
+        <input type="text" id="unifiedSearchInput" class="search-box-inline" placeholder="بحث فوري في كل الخيول المغربية..." />
         <div class="table-inline-controls">
           <button type="button" id="pageFirstBtn" class="btn">الأولى</button>
           <button type="button" id="pagePrevBtn" class="btn">السابق</button>
@@ -201,12 +202,12 @@
         <table class="data-table">
           <thead id="unifiedTableHead">
             <tr>
-              <th data-sort="no">N° <span class="sep">|</span> ▲▼</th>
-              <th data-sort="name">cheval <span class="sep">|</span> ▲▼</th>
-              <th data-sort="placeScore">place/partants <span class="sep">|</span> ▲▼</th>
-              <th data-sort="prix">prix <span class="sep">|</span> ▲▼</th>
-              <th data-sort="dateScore">date <span class="sep">|</span> ▲▼</th>
-              <th data-sort="note">ملاحظة <span class="sep">|</span> ▲▼</th>
+              <th data-col="0"></th>
+              <th data-col="1"></th>
+              <th data-col="2"></th>
+              <th data-col="3"></th>
+              <th data-col="4"></th>
+              <th data-col="5"></th>
             </tr>
           </thead>
           <tbody id="unifiedTableBody"></tbody>
@@ -229,14 +230,14 @@
 
       let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
       let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
-      let lineupReverseOrder = false, manualCmpSort = false, cmpSortKey = "dateScore", cmpSortAsc = false;
+      let lineupReverseOrder = false, sortMode = "date", sortAsc = false;
       let currentPage = 1, searchQuery = "";
       let horseByIdMap = new Map(), horseByKeyMap = new Map();
 
       const el = id => document.getElementById(id);
       const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
-      const getStorageKey = id => "maroc_only_" + getCatMeta(id).slug + "_v3";
-      const getDbName = id => "MarocOnlyDB_" + getCatMeta(id).slug.toUpperCase() + "_V3";
+      const getStorageKey = id => "maroc_mix_" + getCatMeta(id).slug + "_v4";
+      const getDbName = id => "MarocMixDB_" + getCatMeta(id).slug.toUpperCase() + "_V4";
 
       const cleanVal = v => {
         if (v === undefined || v === null) return "-";
@@ -358,7 +359,6 @@
           let no = String(idx + 1), name = "-", posPart = "-", prix = "-", date = "-";
 
           if (line.includes("|")) {
-            // يدعم: "1 ATLAS | 2/14 | 60000 | 2/10/20" أو "1 | ATLAS | 2/14 | 60000 | 2/10/20"
             const firstMatch = (parts[0] || "").match(/^(\d+)\s+(.+)$/);
             if (firstMatch && parts.length >= 4) {
               no = firstMatch[1];
@@ -411,7 +411,7 @@
       }
 
       function buildPayload() {
-        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, manualCmpSort, cmpSortKey, cmpSortAsc, rows, openLogIds, openParticipantLogIds };
+        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, sortMode, sortAsc, rows, openLogIds, openParticipantLogIds };
       }
 
       function saveState(msg, isAlert) {
@@ -460,9 +460,8 @@
           el("todayLineupInput").value = lineupTextStr;
           todayLineupItems = parseLineup(lineupTextStr);
           lineupReverseOrder = !!chosen.lineupReverseOrder;
-          manualCmpSort = !!chosen.manualCmpSort;
-          cmpSortKey = chosen.cmpSortKey || "dateScore";
-          cmpSortAsc = !!chosen.cmpSortAsc;
+          sortMode = chosen.sortMode || "date";
+          sortAsc = !!chosen.sortAsc;
           todayDateStr = chosen.todayDateStr || getCurrentDate();
         } else {
           todayDateStr = getCurrentDate();
@@ -479,7 +478,7 @@
         const body = Array.from({length: len}, (_, i) => `<tr>
           <td>${esc(nos[i] || r.no)}</td><td>${esc(pps[i] || r.posPart)}</td><td>${esc(prixs[i] || r.prix)}</td><td>${esc(dates[i] || r.date)}</td>
         </tr>`).join("");
-        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title">سجل ${esc(r.name)}</div><table class="sub-log-table"><thead><tr><th>N°</th><th>place/partants</th><th>prix</th><th>date</th></tr></thead><tbody>${body}</tbody></table></div></td></tr>`;
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title">سجل ${esc(r.name)}</div><table class="sub-log-table"><thead><tr><th></th><th></th><th></th><th></th></tr></thead><tbody>${body}</tbody></table></div></td></tr>`;
       }
 
       function renderLineup() {
@@ -533,16 +532,19 @@
           return;
         }
         let built = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE).map(r => ({ r, st: getHorseStats(r) }));
-        const dir = cmpSortAsc ? 1 : -1;
+        const dir = sortAsc ? 1 : -1;
         built.sort((a, b) => {
-          if (cmpSortKey === "placeScore") return ((a.st.placeScore ?? -1) - (b.st.placeScore ?? -1)) * dir;
-          if (cmpSortKey === "dateScore") return (a.st.dateScore - b.st.dateScore) * dir;
-          return String(a.r[cmpSortKey] || "").localeCompare(String(b.r[cmpSortKey] || "")) * dir;
+          if (sortMode === "place") return ((a.st.placeScore ?? -1) - (b.st.placeScore ?? -1)) * dir;
+          if (sortMode === "date") return (a.st.dateScore - b.st.dateScore) * dir;
+          if (sortMode === "no") return String(a.st.no).localeCompare(String(b.st.no), undefined, { numeric: true }) * dir;
+          if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * dir;
+          if (sortMode === "prix") return String(a.st.prix).localeCompare(String(b.st.prix), undefined, { numeric: true }) * dir;
+          return String(a.r.note).localeCompare(String(b.r.note)) * dir;
         });
 
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
-          const isStar = !!horseByKeyMap.get(normKey(r.name)) && todayLineupItems.some(it => it.key === normKey(r.name));
+          const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
           const sub = isOpen ? renderSubLog(r, 6) : "";
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
             <td>${esc(st.no)} <span class="sep">|</span></td>
@@ -595,12 +597,14 @@
       el("clearLineupBtn").addEventListener("click", clearLineup);
       el("tableClearStarBtn").addEventListener("click", clearLineup);
 
-      el("sortPlaceBestBtn").addEventListener("click", () => { cmpSortKey = "placeScore"; cmpSortAsc = false; renderUnified(); setStatus("تم الفرز بالأفضل حسب place/partants.", false); });
+      el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "place"; sortAsc = false; renderUnified(); setStatus("تم الفرز بالأفضل حسب مركز/عدد مشاركين.", false); });
+
+      const COL_MODES = ["no", "name", "place", "prix", "date", "note"];
       el("unifiedTableHead").addEventListener("click", e => {
-        const th = e.target.closest("th[data-sort]"); if (!th) return;
-        const k = th.dataset.sort;
-        cmpSortAsc = cmpSortKey === k ? !cmpSortAsc : (k !== "placeScore" && k !== "dateScore");
-        cmpSortKey = k; renderUnified();
+        const th = e.target.closest("th[data-col]"); if (!th) return;
+        const mode = COL_MODES[Number(th.dataset.col)] || "date";
+        sortAsc = sortMode === mode ? !sortAsc : (mode !== "place" && mode !== "date");
+        sortMode = mode; renderUnified();
       });
 
       el("lineupParticipantsBody").addEventListener("click", e => {
@@ -651,7 +655,7 @@
       el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
       el("copyFullTableBtn").addEventListener("click", () => { const t = rows.map(r=>`${r.no} | ${r.name} | ${r.posPart} | ${r.prix} | ${r.date}`).join("\n"); el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ السجل.", false); });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name} (غير موجود)`; const st = getHorseStats(h); return `#${it.num} ${h.name} | ${st.placeLabel} | ${st.prix} | ${st.date}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h); return `#${it.num} ${h.name} | ${st.placeLabel} | ${st.prix} | ${st.date}`; }).join("\n");
         el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ بيانات المشاركين.", false);
       });
       el("copyLineupShortBtn").addEventListener("click", () => { const t = todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"); el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); });
