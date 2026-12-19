@@ -65,6 +65,8 @@
     .ecart-sep { color: var(--muted); margin: 0 4px; }
     .prix-tag { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
     .cumul-sub { color: var(--muted); font-size: 10px; margin-left: 4px; }
+    .avg-full { color: #e2e8f0; font-size: 11px; }
+    .avg-short { color: #7dd3fc; font-size: 11px; font-weight: 700; }
     .sep { color: var(--accent); font-weight: 700; margin: 0 3px; }
     .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
@@ -180,11 +182,13 @@
               <th>hippodrome</th>
               <th>distance</th>
               <th>temps</th>
+              <th>متوسط (مسافة/مضمار)</th>
+              <th>مختصر (مسافة/مضمار)</th>
               <th>مجمع الفجوات التراكمية (ecarts)</th>
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="14" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -220,7 +224,9 @@
               <th data-col="2">BAP%</th>
               <th data-col="3">myP%</th>
               <th data-col="4" contenteditable="true">ملاحظة</th>
-              <th data-col="5">مجمع الفجوات التراكمية (ecarts)</th>
+              <th data-col="5">متوسط (مسافة/مضمار)</th>
+              <th data-col="6">مختصر (مسافة/مضمار)</th>
+              <th data-col="7">مجمع الفجوات التراكمية (ecarts)</th>
             </tr>
           </thead>
           <tbody id="unifiedTableBody"></tbody>
@@ -398,6 +404,72 @@
         return `<span class="ecart-pool">${items.join('<span class="ecart-sep">/</span>')}</span>`;
       }
 
+      function parseTimeToSeconds(raw) {
+        const s = cleanVal(raw);
+        if (s === "-") return null;
+        let m = s.match(/^(\d+)'(\d{1,2})"(\d{1,2})$/);
+        if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3], 10) / (m[3].length === 1 ? 10 : 100);
+        m = s.match(/^(\d+):(\d{1,2})[.,](\d{1,2})$/);
+        if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3], 10) / (m[3].length === 1 ? 10 : 100);
+        return null;
+      }
+
+      function formatSecondsToTime(sec, shortMode = false) {
+        if (sec === null || !isFinite(sec)) return "-";
+        const mins = Math.floor(sec / 60);
+        const rem = sec - mins * 60;
+        const whole = Math.floor(rem);
+        const ss = String(whole).padStart(2, "0");
+        if (shortMode) {
+          const d = Math.round((rem - whole) * 10);
+          return `${mins}'${ss}"${d >= 10 ? 9 : d}`;
+        }
+        const cc = Math.round((rem - whole) * 100);
+        return `${mins}'${ss}"${String(cc >= 100 ? 99 : cc).padStart(2, "0")}`;
+      }
+
+      function computeAvgTimesByDistHip(entries) {
+        const groups = new Map();
+        (Array.isArray(entries) ? entries : []).forEach(e => {
+          const dist = cleanVal(e?.distance).replace(/m$/i, "").toUpperCase();
+          const hip = cleanVal(e?.hippodrome).toUpperCase();
+          const sec = parseTimeToSeconds(e?.temps);
+          if (dist === "-" || hip === "-" || sec === null) return;
+          const key = `${dist}/${hip}`;
+          if (!groups.has(key)) groups.set(key, { key, sumSec: 0, count: 0, latestDateScore: parseDateScore(e?.date) });
+          const g = groups.get(key);
+          g.sumSec += sec;
+          g.count += 1;
+          const ds = parseDateScore(e?.date);
+          if (ds > g.latestDateScore) g.latestDateScore = ds;
+        });
+
+        return Array.from(groups.values())
+          .sort((a, b) => b.latestDateScore - a.latestDateScore)
+          .map(g => {
+            const avgSec = g.sumSec / g.count;
+            return {
+              key: g.key,
+              count: g.count,
+              avgSec,
+              fullLabel: `${g.key}: ${formatSecondsToTime(avgSec, false)} (${g.count})`,
+              shortLabel: `${g.key} ${formatSecondsToTime(avgSec, true)}`
+            };
+          });
+      }
+
+      function renderAvgTimeFull(entries) {
+        const list = computeAvgTimesByDistHip(entries);
+        if (!list.length) return "-";
+        return list.map(x => `<span class="avg-full">${esc(x.fullLabel)}</span>`).join('<span class="ecart-sep">|</span>');
+      }
+
+      function renderAvgTimeShort(entries) {
+        const list = computeAvgTimesByDistHip(entries);
+        if (!list.length) return "-";
+        return list.map(x => `<span class="avg-short">${esc(x.shortLabel)}</span>`).join('<span class="ecart-sep">/</span>');
+      }
+
       function parseRaceLine(line) {
         const s = cleanVal(line);
         if (s === "-") return null;
@@ -454,9 +526,7 @@
         }
         const currentJockey = cleanVal(latest.jockey);
         const jockeyKey = normKey(currentJockey);
-        const jCount = (currentJockey !== "-")
-          ? entries.filter(e => normKey(e.jockey) === jockeyKey).length
-          : 0;
+        const jCount = (currentJockey !== "-") ? entries.filter(e => normKey(e.jockey) === jockeyKey).length : 0;
         const jRatioLabel = entries.length ? `${jCount}/${entries.length}` : "-";
 
         const date = cleanVal(latest.date);
@@ -596,7 +666,7 @@
       function renderLineup() {
         const tbody = el("lineupParticipantsBody");
         if (!todayLineupItems.length) {
-          tbody.innerHTML = `<tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
         }
         let matched = 0;
@@ -607,7 +677,7 @@
         });
         items.sort((a, b) => lineupReverseOrder ? ((a.st.myScore ?? -1) - (b.st.myScore ?? -1)) : ((b.st.myScore ?? -1) - (a.st.myScore ?? -1)));
         tbody.innerHTML = items.map(x => {
-          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="10" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
+          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="12" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
@@ -621,8 +691,10 @@
             <td>${esc(l.hippodrome)}</td>
             <td>${esc(l.distance)}</td>
             <td>${esc(l.temps)}</td>
+            <td>${renderAvgTimeFull(x.horse.entries)}</td>
+            <td>${renderAvgTimeShort(x.horse.entries)}</td>
             <td>${renderEcartsPool(x.horse.entries)}</td>
-          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 12) : ""}`;
+          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 14) : ""}`;
         }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
       }
@@ -638,7 +710,7 @@
         el("pageNextBtn").disabled = el("pageLastBtn").disabled = currentPage >= totalPages;
 
         if (!filtered.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:14px;">لا توجد بيانات في ${esc(activeCat)}.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--muted);padding:14px;">لا توجد بيانات في ${esc(activeCat)}.</td></tr>`;
           el("unifiedTableInfo").textContent = `إجمالي الخيول (${activeCat}): 0`; return;
         }
         let built = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE).map(r => ({ r, st: getHorseStats(r) }));
@@ -661,8 +733,10 @@
             <td>${esc(st.bapLabel)} <span class="sep">|</span></td>
             <td>${esc(st.myLabel)} <span class="sep">|</span></td>
             <td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td>
+            <td>${renderAvgTimeFull(r.entries)} <span class="sep">|</span></td>
+            <td>${renderAvgTimeShort(r.entries)} <span class="sep">|</span></td>
             <td>${renderEcartsPool(r.entries)}</td>
-          </tr>${isOpen ? renderHorseEntriesLog(r, 6) : ""}`;
+          </tr>${isOpen ? renderHorseEntriesLog(r, 8) : ""}`;
         }).join("");
         el("unifiedTableInfo").textContent = `إجمالي الخيول (${activeCat}): ${rows.length} | ★: ${todayLineupItems.length}`;
       }
@@ -738,7 +812,7 @@
 
       el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "bap"; sortAsc = true; renderUnified(); setStatus("تم الفرز حسب BAP%.", false); });
 
-      const COL_MODES = ["count", "name", "bap", "myp", "note", "date"];
+      const COL_MODES = ["count", "name", "bap", "myp", "note", "date", "date", "date"];
       el("unifiedTableHead").addEventListener("click", e => {
         const th = e.target.closest("th[data-col]");
         if (!th || document.activeElement === th) return;
