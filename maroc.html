@@ -228,6 +228,7 @@
       border-radius: 10px;
       border: 1px solid var(--border);
       background: #090f1d;
+      max-height: 70vh;
     }
 
     table.data-table {
@@ -241,6 +242,9 @@
     }
 
     table.data-table > thead > tr > th {
+      position: sticky;
+      top: 0;
+      z-index: 3;
       background: #172540;
       color: var(--accent);
       padding: 9px 10px;
@@ -428,7 +432,19 @@
 
       <div class="table-wrap">
         <table class="data-table">
-          <thead id="unifiedTableHead"></thead>
+          <thead id="unifiedTableHead">
+            <tr>
+              <th data-sort="no">N° <span class="sep">|</span> ▲▼</th>
+              <th data-sort="name">الاسم (cheval) <span class="sep">|</span> ▲▼</th>
+              <th data-sort="placeScore">place/partants <span class="sep">|</span> ▲▼</th>
+              <th data-sort="prix">prix <span class="sep">|</span> ▲▼</th>
+              <th data-sort="dateScore">تاريخ/CX <span class="sep">|</span> ▲▼</th>
+              <th data-sort="jockey_col">الفارس <span class="sep">|</span> ▲▼</th>
+              <th data-sort="avg400">MYE 400 <span class="sep">|</span> ▲▼</th>
+              <th data-sort="avgDiff">MYE DIFF <span class="sep">|</span> ▲▼</th>
+              <th data-sort="note">ملاحظة <span class="sep">|</span> ▲▼</th>
+            </tr>
+          </thead>
           <tbody id="unifiedTableBody"></tbody>
         </table>
       </div>
@@ -726,5 +742,4 @@
       }
 
       function findLineupMatch(name) {
-        const k = normalizeHorseKey(name), c = compactHorseKey(name);
-        return todayLineupItems.find(it => it.key === k || (it.compact.length >= 4 &&
+        const k = normalizeHorseKey(name
