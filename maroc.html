@@ -61,11 +61,10 @@
     table.sub-log-table th { background: #131c31; color: var(--accent); padding: 6px 8px; border-bottom: 1px solid var(--border); border-right: 1px solid #1e293b; white-space: nowrap; }
     table.sub-log-table td { background: #090f1d; color: #e2e8f0; padding: 6px 8px; border-bottom: 1px solid #1e293b; border-right: 1px solid #1e293b; white-space: nowrap; }
 
-    /* نمط مجمع الفجوات وتلوين أرقام prix المتشابهة */
     .ecart-pool { font-family: monospace; font-size: 12px; color: #e2e8f0; }
     .ecart-sep { color: var(--muted); margin: 0 4px; }
     .prix-tag { font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-
+    .cumul-sub { color: var(--muted); font-size: 10px; margin-left: 4px; }
     .sep { color: var(--accent); font-weight: 700; margin: 0 3px; }
     .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
@@ -179,7 +178,7 @@
               <th>hippodrome</th>
               <th>distance</th>
               <th>temps</th>
-              <th>ecart</th>
+              <th>ecart (تراكمي)</th>
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
@@ -219,7 +218,7 @@
               <th data-col="2">BAP%</th>
               <th data-col="3">myP%</th>
               <th data-col="4" contenteditable="true">ملاحظة</th>
-              <th data-col="5">مجمع الفجوات (ecarts)</th>
+              <th data-col="5">مجمع الفجوات التراكمية (ecarts)</th>
             </tr>
           </thead>
           <tbody id="unifiedTableBody"></tbody>
@@ -334,7 +333,6 @@
         return y * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[1], 10);
       }
 
-      // لون ثابت لكل رقم سباق (prix) بحيث تتطابق الأرقام المتشابهة
       function prixColorStyle(prix) {
         const p = cleanVal(prix);
         if (p === "-") return "";
@@ -349,25 +347,53 @@
         return `<span class="prix-tag" style="${prixColorStyle(p)}">${esc(p)}</span>`;
       }
 
-      function getLastGapToken(rawGap) {
-        const s = String(rawGap ?? "").trim();
-        if (!s || s === "-") return "-";
-        const tokens = s.toUpperCase().match(/(?:LOIN|ARR|TBE|DIS|NP|LONGE(?:\s+\d+)?|NEZ(?:\s+\d+\/\d+)?|ENC(?:\s+\d+\/\d+)?|CTE|CT|TETE|TÊTE|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)/g);
-        if (tokens && tokens.length) return tokens[tokens.length - 1].trim();
-        const parts = s.split(/\s+/).filter(Boolean);
-        return parts.length ? parts[parts.length - 1].trim() : s;
+      function tokenToLengths(token) {
+        const u = String(token || "").trim().toUpperCase();
+        if (!u || u === "-") return 0;
+        if (/(LOIN|ARR|TBE|DIS|NP)/.test(u)) return 99;
+        if (/^(NEZ|TETE|TÊTE|CTE|CT)$/.test(u)) return 0.05;
+        if (/^(ENC|COURTE)$/.test(u)) return 0.25;
+        if (/^(LONGE|LONGUEUR|L)$/.test(u)) return 1.0;
+        const lMatch = u.match(/^(?:LONGE|LONGUEUR|L)\s+(\d+(?:[.,]\d+)?)$/);
+        if (lMatch) return parseFloat(lMatch[1].replace(",", "."));
+        const fMatch = u.match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (fMatch) return parseInt(fMatch[1], 10) / parseInt(fMatch[2], 10);
+        const n = parseFloat(u.replace(",", "."));
+        return Number.isNaN(n) ? 0 : n;
       }
 
-      // مجمع الفجوات لكل سباق من الأحدث إلى الأقدم مع تلوين أرقام prix المتشابهة
+      // حساب الفجوات التراكمية من الفائز حتى مركز الحصان في السباق
+      function computeRaceCumulativeGap(entry) {
+        const pp = parsePlacePartants(entry?.placePartants);
+        const place = pp.place;
+        if (place === 1) return { lengths: 0, label: "0L", isFar: false };
+
+        const raw = String(entry?.ecart ?? "").trim();
+        if (!raw || raw === "-") return { lengths: null, label: "-", isFar: false };
+
+        const parts = raw.toUpperCase().match(/(?:LOIN|ARR|TBE|DIS|NP|LONGE(?:\s+\d+(?:[.,]\d+)?)?|NEZ(?:\s+\d+\/\d+)?|ENC(?:\s+\d+\/\d+)?|CTE|CT|TETE|TÊTE|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)/g) || [];
+        if (!parts.length) return { lengths: null, label: raw, isFar: false };
+
+        // إذا كان عدد العناصر يطابق أو يتجاوز (place - 1) نجمع التراكم حتى place - 1
+        const stepsCount = (place && place >= 2) ? Math.min(parts.length, place - 1) : parts.length;
+        let sum = 0;
+        for (let i = 0; i < stepsCount; i++) {
+          const val = tokenToLengths(parts[i]);
+          if (val >= 99) return { lengths: 99, label: "LOIN", isFar: true };
+          sum += val;
+        }
+        const formatted = Number.isInteger(sum) ? `${sum}L` : `${sum.toFixed(2).replace(/\.?0+$/, "")}L`;
+        return { lengths: sum, label: formatted, isFar: false };
+      }
+
       function renderEcartsPool(entries) {
         const list = Array.isArray(entries) ? entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)) : [];
         if (!list.length) return "-";
         const items = list.map(e => {
-          const last = getLastGapToken(e?.ecart);
-          const gapText = last === "-" ? "1er" : last;
+          const cum = computeRaceCumulativeGap(e);
           const prix = cleanVal(e?.prix);
           const prixPart = prix !== "-" ? `(${renderPrixText(prix)})` : "";
-          return `${esc(gapText)}${prixPart}`;
+          return `${esc(cum.label)}${prixPart}`;
         });
         return `<span class="ecart-pool">${items.join('<span class="ecart-sep">/</span>')}</span>`;
       }
@@ -535,11 +561,13 @@
         const list = Array.isArray(r.entries) ? r.entries : [];
         const fields = ["cheval", "jockey", "placePartants", "date", "prix", "hippodrome", "distance", "temps", "ecart"];
         const body = list.map((e, idx) => {
+          const cum = computeRaceCumulativeGap(e);
           const cells = fields.map(f => {
             const val = cleanVal(e[f]);
             const styleAttr = f === "prix" ? ` style="${prixColorStyle(val)}"` : "";
+            const cumNote = f === "ecart" && cum.label !== "-" ? `<span class="cumul-sub">[تراكمي: ${esc(cum.label)}]</span>` : "";
             return `<td>
-              <span class="editable-cell"${styleAttr} contenteditable="true" data-entry-edit="${r.id}|${idx}|${f}">${esc(val)}</span>
+              <span class="editable-cell"${styleAttr} contenteditable="true" data-entry-edit="${r.id}|${idx}|${f}">${esc(val)}</span>${cumNote}
               <button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}" title="نسخ الخانة">⧉</button>
             </td>`;
           }).join("");
@@ -574,12 +602,13 @@
         tbody.innerHTML = items.map(x => {
           if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="8" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
+          const cum = computeRaceCumulativeGap(l);
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
             <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td>
             <td>${esc(l.jockey)}</td><td>${esc(l.placePartants)} (${esc(x.st.bapLabel)})</td><td>${esc(l.date)}</td>
             <td>${renderPrixText(l.prix)}</td><td>${esc(l.hippodrome)}</td><td>${esc(l.distance)}</td>
-            <td>${esc(l.temps)}</td><td>${esc(l.ecart)}</td>
+            <td>${esc(l.temps)}</td><td>${esc(cum.label)} <span class="cumul-sub">(${esc(l.ecart)})</span></td>
           </tr>${isOpen ? renderHorseEntriesLog(x.horse, 10) : ""}`;
         }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
