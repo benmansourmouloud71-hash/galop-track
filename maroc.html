@@ -71,6 +71,14 @@
     .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
     .sort-arrow { color: var(--gold); margin-left: 4px; font-weight: 900; }
+    .ai-note-cell { max-width: 340px; white-space: normal !important; line-height: 1.45; font-size: 11px; }
+    .ai-pro { color: var(--ok); font-weight: 700; }
+    .ai-con { color: var(--danger); font-weight: 700; }
+    .ai-sep { color: var(--muted); margin: 0 4px; }
+    .tv-box { min-width: 210px; max-width: 280px; white-space: normal !important; }
+    .tv-input { width: 100%; background: #070c18; color: #fde68a; border: 1px dashed rgba(250, 204, 21, 0.55); border-radius: 6px; padding: 4px 6px; font-size: 11px; outline: none; }
+    .tv-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+    .tv-tag { background: #172540; color: #cbd5e1; border: 1px solid #334155; border-radius: 4px; padding: 1px 5px; font-size: 10px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -165,14 +173,14 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">انقر على خانة أي مسافة/مضمار لفرز المشاركين (متوسط التوقيت المعدّل + متوسط الفجوة)</span>
+        <span class="meta">AI Note يقرأ الأرقام فقط — وخانة TV / مشاهدتك لتسجيل ما رأيته في التلفاز</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead id="lineupParticipantsHead"></thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="16" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="18" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -220,6 +228,7 @@
       const PAGE_SIZE = 200;
       const K_SEC_PER_LENGTH = 0.175;
       const PRIORITY_DIST_KEYS = ["1900/CASA", "1750/CASA"];
+      const TV_PRESETS = ["انطلاقة مبكرة", "إعاقة", "تأخر بوابة", "إنهاء قوي", "عذر"];
 
       let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
       let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
@@ -486,7 +495,6 @@
         }).slice(0, 10);
       }
 
-      // متوسط التوقيت المعدّل ومتوسط الفجوة لكل مسافة/مضمار
       function computeDistStatsMap(entries) {
         const groups = new Map();
         (Array.isArray(entries) ? entries : []).forEach(e => {
@@ -604,6 +612,55 @@
         return list.map(x => `<span class="avg-short">${esc(x.key)} <span style="color:${x.timeColor};font-weight:700;">${esc(x.timeShort)}</span>/<span style="color:${x.cumColor};font-weight:700;">${esc(x.avgCumLabel)}</span></span>`).join('<span class="ecart-sep">/</span>');
       }
 
+      // إشارات رقمية فقط (لا تدّعي مشاهدة التلفاز)
+      function buildAiNote(horse, st) {
+        const entries = Array.isArray(horse?.entries) ? horse.entries : [];
+        if (!entries.length) return { pros: [], cons: [], plain: "لا توجد بيانات" };
+        const pros = [], cons = [];
+        const sorted = entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
+        const latest = sorted[0] || {};
+        const latestPP = parsePlacePartants(latest.placePartants);
+        const latestCum = computeRaceCumulativeGap(latest);
+
+        if (entries.length >= 4) pros.push(`خبرة (${entries.length})`);
+        else if (entries.length <= 1) cons.push("سجل قليل");
+
+        if (st.avgLosers?.avg !== null) {
+          if (st.avgLosers.avg >= 6) pros.push(`خاسرين (${st.avgLosers.avg.toFixed(1)})`);
+          else if (st.avgLosers.avg <= 2.5) cons.push(`خاسرين (${st.avgLosers.avg.toFixed(1)})`);
+        }
+
+        if (st.bapScore >= 60) pros.push(`BAP ${Math.round(st.bapScore)}%`);
+        else if (st.bapScore >= 0 && st.bapScore < 35) cons.push(`BAP ${Math.round(st.bapScore)}%`);
+
+        if (latestPP.place === 1) pros.push("أول الأخير");
+        if (latestCum.isFar) cons.push("LOIN الأخير");
+        else if (latestCum.lengths !== null && latestCum.lengths <= 1.5) pros.push(`قريب (${latestCum.label})`);
+
+        const plain = [
+          pros.length ? "أرقام+: " + pros.join("، ") : "",
+          cons.length ? "أرقام-: " + cons.join("، ") : ""
+        ].filter(Boolean).join(" | ") || "متوازن";
+        return { pros, cons, plain };
+      }
+
+      function renderAiNoteCell(horse, st) {
+        const ai = buildAiNote(horse, st);
+        const prosHtml = ai.pros.length ? `<span class="ai-pro">+ ${esc(ai.pros.join("، "))}</span>` : "";
+        const consHtml = ai.cons.length ? `<span class="ai-con">- ${esc(ai.cons.join("، "))}</span>` : "";
+        const sep = (prosHtml && consHtml) ? `<span class="ai-sep">|</span>` : "";
+        return `<div class="ai-note-cell">${prosHtml || consHtml ? prosHtml + sep + consHtml : '<span class="meta">متوازن</span>'}<button type="button" class="mini-copy-btn" data-copy-text="${esc(ai.plain)}">⧉</button></div>`;
+      }
+
+      function renderTvCell(horse) {
+        const tvVal = cleanVal(horse?.tvNote) === "-" ? "" : String(horse.tvNote);
+        const tags = TV_PRESETS.map(t => `<button type="button" class="tv-tag" data-tv-preset="${horse.id}|${esc(t)}">+ ${esc(t)}</button>`).join("");
+        return `<div class="tv-box">
+          <input type="text" class="tv-input" data-tv-input="${horse.id}" value="${esc(tvVal)}" placeholder="انطلاقة مبكرة / إعاقة / سقوط..." />
+          <div class="tv-tags">${tags}</div>
+        </div>`;
+      }
+
       function parseRaceLine(line) {
         const s = cleanVal(line);
         if (s === "-") return null;
@@ -691,7 +748,7 @@
           const sig = entrySig(entry);
           const existing = horseByKeyMap.get(k);
           if (!existing) {
-            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-" };
+            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-", tvNote: "" };
             rows.push(fresh); horseByKeyMap.set(k, fresh); added++;
           } else {
             existing.entries = Array.isArray(existing.entries) ? existing.entries : [];
@@ -712,10 +769,11 @@
           const entries = Array.isArray(r?.entries) ? r.entries : [];
           let existing = horseByKeyMap.get(k);
           if (!existing) {
-            existing = { id: r.id || ("h_" + activeCat + "_" + i), name, entries: [], note: cleanVal(r?.note) };
+            existing = { id: r.id || ("h_" + activeCat + "_" + i), name, entries: [], note: cleanVal(r?.note), tvNote: r?.tvNote ? String(r.tvNote) : "" };
             rows.push(existing); horseByKeyMap.set(k, existing);
-          } else if ((!existing.note || existing.note === "-") && r?.note && cleanVal(r.note) !== "-") {
-            existing.note = cleanVal(r.note);
+          } else {
+            if ((!existing.note || existing.note === "-") && r?.note && cleanVal(r.note) !== "-") existing.note = cleanVal(r.note);
+            if (!existing.tvNote && r?.tvNote) existing.tvNote = String(r.tvNote);
           }
           entries.forEach(e => {
             const sig = entrySig(e);
@@ -814,6 +872,8 @@
         el("lineupParticipantsHead").innerHTML = `<tr>
           <th>#</th>
           <th>cheval</th>
+          <th>AI Note (أرقام)</th>
+          <th>TV / مشاهدتك</th>
           <th>jockey</th>
           <th>J/H</th>
           <th>place/partants</th>
@@ -835,7 +895,7 @@
       function renderLineup() {
         renderLineupHead();
         const tbody = el("lineupParticipantsBody");
-        const span = 16 + allDistKeys.length;
+        const span = 18 + allDistKeys.length;
         if (!todayLineupItems.length) {
           tbody.innerHTML = `<tr><td colspan="${span}" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
@@ -869,6 +929,8 @@
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
             <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td>
+            <td>${renderAiNoteCell(x.horse, x.st)}</td>
+            <td>${renderTvCell(x.horse)}</td>
             <td>${esc(l.jockey)}</td><td>${esc(x.st.jRatioLabel)}</td><td>${esc(l.placePartants)}</td><td>${esc(x.st.bapLabel)}</td>
             <td><strong style="color:var(--ok);">${esc(x.st.avgLosers.label)}</strong></td>
             ${distCells}
@@ -963,6 +1025,19 @@
       }
 
       document.addEventListener("click", e => {
+        const tvBtn = e.target.closest("[data-tv-preset]");
+        if (tvBtn) {
+          const [horseId, preset] = tvBtn.dataset.tvPreset.split("|");
+          const h = horseByIdMap.get(horseId);
+          if (!h) return;
+          const cur = (h.tvNote || "").trim();
+          const parts = cur ? cur.split("،").map(s => s.trim()).filter(Boolean) : [];
+          if (!parts.includes(preset)) parts.push(preset);
+          h.tvNote = parts.join("، ");
+          saveState(`تمت إضافة وسم TV لـ ${h.name}.`, false);
+          renderLineup();
+          return;
+        }
         const cBtn = e.target.closest("[data-copy-text]");
         if (cBtn) { copyTextFast(cBtn.dataset.copyText, "الخانة"); return; }
         const hBtn = e.target.closest("[data-copy-horse-log]");
@@ -973,6 +1048,15 @@
           const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.placePartants} ${x.date} ${x.prix} ${x.hippodrome} ${x.distance} ${x.temps} ${x.ecart === "-" ? "" : x.ecart}`.trim());
           copyTextFast(lines.join("\n"), `سجل ${h.name}`);
         }
+      });
+
+      document.addEventListener("change", e => {
+        const tvIn = e.target.closest("[data-tv-input]");
+        if (!tvIn) return;
+        const h = horseByIdMap.get(tvIn.dataset.tvInput);
+        if (!h) return;
+        h.tvNote = tvIn.value.trim();
+        saveState(`تم حفظ ملاحظة TV لـ ${h.name}.`, false);
       });
 
       document.addEventListener("blur", e => {
@@ -1106,7 +1190,7 @@
         copyTextFast(lines.join("\n"), "السجل كاملاً");
       });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} | ${l.jockey || "-"} | ${l.placePartants || "-"} | ${l.date || "-"} | ${l.prix || "-"} | ${l.hippodrome || "-"} | ${l.distance || "-"} | ${l.temps || "-"} | ${l.ecart || "-"}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} | TV:${h.tvNote || "-"} | ${l.jockey || "-"} | ${l.placePartants || "-"} | ${l.date || "-"} | ${l.prix || "-"} | ${l.hippodrome || "-"} | ${l.distance || "-"} | ${l.temps || "-"} | ${l.ecart || "-"}`; }).join("\n");
         copyTextFast(t, "بيانات المشاركين");
       });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
