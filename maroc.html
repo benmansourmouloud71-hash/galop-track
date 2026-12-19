@@ -70,6 +70,7 @@
     .sep { color: var(--accent); font-weight: 700; margin: 0 3px; }
     .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
+    .sort-arrow { color: var(--gold); margin-left: 4px; font-weight: 900; }
   </style>
 </head>
 <body>
@@ -164,7 +165,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">انقر على اسم أي حصان لفتح سجل سباقاته المرتب</span>
+        <span class="meta">انقر على اسم أي حصان لفتح سجل سباقاته المرتب (من الأحدث إلى الأقدم)</span>
       </div>
 
       <div class="table-wrap">
@@ -177,6 +178,7 @@
               <th>J/H</th>
               <th>place/partants</th>
               <th>place%</th>
+              <th id="lineupLosersAvgSortTh" title="فرز حسب متوسط عدد الخاسرين">متوسط الخاسرين <span class="sort-arrow" id="losersSortArrow">↓</span></th>
               <th>date</th>
               <th>prix rec</th>
               <th>hippodrome</th>
@@ -188,7 +190,7 @@
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="14" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="15" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -249,7 +251,8 @@
 
       let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
       let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
-      let lineupReverseOrder = false, sortMode = "date", sortAsc = false;
+      let lineupReverseOrder = false, losersSortAsc = false;
+      let sortMode = "date", sortAsc = false;
       let currentPage = 1, searchQuery = "";
       let horseByIdMap = new Map(), horseByKeyMap = new Map();
 
@@ -325,14 +328,31 @@
       function parsePlacePartants(raw) {
         const s = cleanVal(raw);
         const m = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
-        if (!m) return { text: s, place: null, partants: null, bapPct: null, myPct: null };
+        if (!m) return { text: s, place: null, partants: null, bapPct: null, myPct: null, losers: null };
         const place = parseInt(m[1], 10), partants = parseInt(m[2], 10);
         if (!(partants > 0 && place > 0 && place <= partants)) {
-          return { text: `${place}/${partants}`, place, partants, bapPct: null, myPct: null };
+          return { text: `${place}/${partants}`, place, partants, bapPct: null, myPct: null, losers: null };
         }
         const bapPct = (place / partants) * 100;
         const myPct = ((partants - place + 1) / partants) * 100;
-        return { text: `${place}/${partants}`, place, partants, bapPct, myPct };
+        const losers = partants - place;
+        return { text: `${place}/${partants}`, place, partants, bapPct, myPct, losers };
+      }
+
+      function computeAvgLosers(entries) {
+        const list = Array.isArray(entries) ? entries : [];
+        let sumLosers = 0, count = 0;
+        list.forEach(e => {
+          const pp = parsePlacePartants(e?.placePartants);
+          if (pp.losers !== null && isFinite(pp.losers)) {
+            sumLosers += pp.losers;
+            count += 1;
+          }
+        });
+        if (!count) return { avg: null, label: "-", detail: "" };
+        const avg = sumLosers / count;
+        const avgLabel = Number.isInteger(avg) ? String(avg) : avg.toFixed(1).replace(/\.0$/, "");
+        return { avg, label: `${avgLabel} (${sumLosers}÷${count})`, detail: `${sumLosers}/${count}` };
       }
 
       function parseDateScore(d) {
@@ -557,6 +577,7 @@
         const jockeyKey = normKey(currentJockey);
         const jCount = (currentJockey !== "-") ? entries.filter(e => normKey(e.jockey) === jockeyKey).length : 0;
         const jRatioLabel = entries.length ? `${jCount}/${entries.length}` : "-";
+        const avgLosers = computeAvgLosers(entries);
         const totalCum = computeTotalCumul(entries);
         const avgGroups = computeAvgTimesByDistHip(entries);
         const bestAvgSec = avgGroups.length ? Math.min(...avgGroups.map(g => g.avgSec)) : Number.POSITIVE_INFINITY;
@@ -564,7 +585,7 @@
         const bestAvgCum = validCums.length ? Math.min(...validCums) : Number.POSITIVE_INFINITY;
         const prixRec = cleanVal(latest.prix);
         const date = cleanVal(latest.date);
-        return { count: entries.length, latest, bapLabel, bapScore, prixRec, jRatioLabel, totalCum, bestAvgSec, bestAvgCum, date, dateScore: parseDateScore(date) };
+        return { count: entries.length, latest, bapLabel, bapScore, prixRec, jRatioLabel, avgLosers, totalCum, bestAvgSec, bestAvgCum, date, dateScore: parseDateScore(date) };
       }
 
       function invalidateMaps() {
@@ -610,7 +631,7 @@
       }
 
       function buildPayload() {
-        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, sortMode, sortAsc, rows, openLogIds, openParticipantLogIds };
+        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, losersSortAsc, sortMode, sortAsc, rows, openLogIds, openParticipantLogIds };
       }
 
       function saveState(msg, isAlert) {
@@ -632,6 +653,7 @@
         const arrow = lineupReverseOrder ? "←" : "➔";
         el("arrowClassifyBtn").textContent = arrow;
         el("tableStarSortBtn").textContent = "★ " + arrow;
+        el("losersSortArrow").textContent = losersSortAsc ? "↑" : "↓";
       }
 
       async function loadCategory(catId) {
@@ -648,7 +670,9 @@
           rows = chosen.rows.map((r, i) => ({ id: r.id || ("h_" + i), name: cleanVal(r.name), entries: Array.isArray(r.entries) ? r.entries : [], note: cleanVal(r.note) })).filter(r => r.name !== "-");
           lineupTextStr = chosen.lineupText || ""; el("todayLineupInput").value = lineupTextStr;
           todayLineupItems = parseLineup(lineupTextStr);
-          lineupReverseOrder = !!chosen.lineupReverseOrder; sortMode = chosen.sortMode || "date"; sortAsc = !!chosen.sortAsc;
+          lineupReverseOrder = !!chosen.lineupReverseOrder;
+          losersSortAsc = !!chosen.losersSortAsc;
+          sortMode = chosen.sortMode || "date"; sortAsc = !!chosen.sortAsc;
           todayDateStr = chosen.todayDateStr || getCurrentDate();
         } else { todayDateStr = getCurrentDate(); }
         el("todayDateInput").value = todayDateStr;
@@ -660,40 +684,52 @@
       }
 
       function renderHorseEntriesLog(r, span) {
-        const list = Array.isArray(r.entries) ? r.entries : [];
+        const rawList = Array.isArray(r.entries) ? r.entries : [];
+        const indexedList = rawList.map((e, realIdx) => ({ e, realIdx }))
+          .sort((a, b) => parseDateScore(b.e.date) - parseDateScore(a.e.date));
         const fields = ["cheval", "jockey", "placePartants", "date", "prix", "hippodrome", "distance", "temps", "ecart"];
-        const body = list.map((e, idx) => {
+        const body = indexedList.map(({ e, realIdx }) => {
           const cum = computeRaceCumulativeGap(e);
+          const pp = parsePlacePartants(e.placePartants);
+          const losersTag = pp.losers !== null ? `<span class="cumul-sub">[خاسرين: ${pp.losers}]</span>` : "";
           const cells = fields.map(f => {
             const val = cleanVal(e[f]);
             const styleAttr = f === "prix" ? ` style="${prixColorStyle(val)}"` : "";
             const cumNote = f === "ecart" && cum.label !== "-" ? `<span class="cumul-sub">[تراكمي: ${esc(cum.label)}]</span>` : "";
-            return `<td><span class="editable-cell"${styleAttr} contenteditable="true" data-entry-edit="${r.id}|${idx}|${f}">${esc(val)}</span>${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
+            const ppNote = f === "placePartants" ? losersTag : "";
+            return `<td><span class="editable-cell"${styleAttr} contenteditable="true" data-entry-edit="${r.id}|${realIdx}|${f}">${esc(val)}</span>${ppNote}${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
           }).join("");
           const fullLine = `${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.hippodrome} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim();
           return `<tr>${cells}<td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
         }).join("");
-        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${list.length} سباق)</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>place/partants</th><th>date</th><th>prix</th><th>hippodrome</th><th>distance</th><th>temps</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="10">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق — الأحدث ← الأقدم)</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>place/partants</th><th>date</th><th>prix</th><th>hippodrome</th><th>distance</th><th>temps</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="10">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
       }
 
       function renderLineup() {
         const tbody = el("lineupParticipantsBody");
         if (!todayLineupItems.length) {
-          tbody.innerHTML = `<tr><td colspan="14" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="15" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
         }
         let matched = 0;
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, st: getHorseStats(h) }; }
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, bapLabel: "-", jRatioLabel: "-", totalCum: { val: 999999 }, dateScore: -1 } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, bapLabel: "-", jRatioLabel: "-", avgLosers: { avg: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
         });
         items.sort((a, b) => {
+          const aAvg = a.st.avgLosers?.avg;
+          const bAvg = b.st.avgLosers?.avg;
+          if (aAvg !== null && bAvg !== null && aAvg !== bAvg) {
+            return losersSortAsc ? (aAvg - bAvg) : (bAvg - aAvg);
+          }
+          if (aAvg !== null && bAvg === null) return -1;
+          if (aAvg === null && bAvg !== null) return 1;
           const diff = lineupReverseOrder ? ((b.st.totalCum?.val ?? 999999) - (a.st.totalCum?.val ?? 999999)) : ((a.st.totalCum?.val ?? 999999) - (b.st.totalCum?.val ?? 999999));
           return diff !== 0 ? diff : ((b.st.dateScore ?? -1) - (a.st.dateScore ?? -1));
         });
         tbody.innerHTML = items.map(x => {
-          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="12" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
+          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="13" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
@@ -702,6 +738,7 @@
             <td>${esc(x.st.jRatioLabel)}</td>
             <td>${esc(l.placePartants)}</td>
             <td>${esc(x.st.bapLabel)}</td>
+            <td><strong style="color:var(--ok);">${esc(x.st.avgLosers.label)}</strong></td>
             <td>${esc(l.date)}</td>
             <td>${renderPrixText(x.st.prixRec)}</td>
             <td>${esc(l.hippodrome)}</td>
@@ -710,7 +747,7 @@
             <td>${renderAvgTimeFull(x.horse.entries)}</td>
             <td>${renderAvgTimeShort(x.horse.entries)}</td>
             <td>${renderEcartsPool(x.horse.entries)}</td>
-          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 14) : ""}`;
+          </tr>${isOpen ? renderHorseEntriesLog(x.horse, 15) : ""}`;
         }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
       }
@@ -779,7 +816,8 @@
         if (hBtn) {
           const h = horseByIdMap.get(hBtn.dataset.copyHorseLog);
           if (!h) return;
-          const lines = (h.entries || []).map(x => `${x.cheval} ${x.jockey} ${x.placePartants} ${x.date} ${x.prix} ${x.hippodrome} ${x.distance} ${x.temps} ${x.ecart === "-" ? "" : x.ecart}`.trim());
+          const sortedEntries = (h.entries || []).slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
+          const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.placePartants} ${x.date} ${x.prix} ${x.hippodrome} ${x.distance} ${x.temps} ${x.ecart === "-" ? "" : x.ecart}`.trim());
           copyTextFast(lines.join("\n"), `سجل ${h.name}`);
         }
       });
@@ -821,6 +859,13 @@
       el("todayLineupInput").addEventListener("input", syncLineup);
       el("todayLineupInput").addEventListener("change", syncLineup);
       el("refreshLineupBtn").addEventListener("click", syncLineup);
+
+      el("lineupLosersAvgSortTh").addEventListener("click", () => {
+        losersSortAsc = !losersSortAsc;
+        updateTitles();
+        saveState(`تم فرز المشاركين حسب متوسط الخاسرين (${losersSortAsc ? "تصاعدي" : "تنازلي"}).`, false);
+        renderLineup();
+      });
 
       function flipOrder() { lineupReverseOrder = !lineupReverseOrder; updateTitles(); saveState(null, false); renderAll(); }
       el("arrowClassifyBtn").addEventListener("click", flipOrder);
