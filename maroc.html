@@ -246,7 +246,6 @@
 
       const el = id => document.getElementById(id);
       const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
-      // مفاتيح ثابتة للحفاظ على البيانات عبر التحديثات
       const getStorageKey = id => "galop_ma_unified_" + getCatMeta(id).slug + "_v2";
       const getDbName = id => "GalopMA_" + getCatMeta(id).slug.toUpperCase() + "_DB_V2";
 
@@ -273,11 +272,14 @@
 
       function openIdb(catId) {
         return new Promise((res, rej) => {
-          if (!("indexedDB" in window)) return rej();
+          if (!("indexedDB" in window)) return rej(new Error("no-idb"));
           const req = indexedDB.open(getDbName(catId), 1);
-          req.onupgradeneeded = e => e.target.result.createObjectStore("store");
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains("store")) db.createObjectStore("store");
+          };
           req.onsuccess = e => res(e.target.result);
-          req.onerror = rej;
+          req.onerror = () => rej(req.error);
         });
       }
       function saveIdb(catId, payload) {
@@ -313,7 +315,6 @@
         return y * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[1], 10);
       }
 
-      // الفجوة الأخيرة في كل سباق هي فجوة الحصان
       function getLastGapToken(rawGap) {
         const s = String(rawGap ?? "").trim();
         if (!s || s === "-") return "-";
@@ -364,7 +365,6 @@
         return list;
       }
 
-      // دمج بدون إخفاء أي خيل منسوخة
       function mergeEntries(entries) {
         invalidateMaps();
         let added = 0, updated = 0;
@@ -409,12 +409,16 @@
       async function loadCategory(catId) {
         activeCat = catId; updateTitles();
         currentPage = 1; searchQuery = ""; el("unifiedSearchInput").value = "";
-        rows = []; openLogIds = {}; openParticipantLogIds = {}; todayLineupItems = []; lineupTextStr = ""; el("todayLineupInput").value = "";
 
         const idbObj = await loadIdb(catId);
         let lsObj = null;
         try { const raw = localStorage.getItem(getStorageKey(catId)); if (raw) lsObj = JSON.parse(raw); } catch (e) {}
-        const chosen = (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) ? idbObj : lsObj;
+
+        const idbRows = (idbObj && Array.isArray(idbObj.rows)) ? idbObj.rows : [];
+        const lsRows = (lsObj && Array.isArray(lsObj.rows)) ? lsObj.rows : [];
+        const chosen = idbRows.length >= lsRows.length ? idbObj : lsObj;
+
+        rows = []; openLogIds = {}; openParticipantLogIds = {}; todayLineupItems = []; lineupTextStr = ""; el("todayLineupInput").value = "";
 
         if (chosen && Array.isArray(chosen.rows)) {
           rows = chosen.rows.map((r, i) => ({
@@ -429,7 +433,10 @@
           todayDateStr = chosen.todayDateStr || getCurrentDate();
         } else { todayDateStr = getCurrentDate(); }
         el("todayDateInput").value = todayDateStr;
-        invalidateMaps(); saveState(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان).`, false); renderAll();
+        invalidateMaps();
+        el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr \vert{}\vert{} "-"}`; el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان).`, false);
+        renderAll();
       }
 
       function renderHorseEntriesLog(r, span) {
@@ -459,9 +466,4 @@
         });
         items.sort((a, b) => lineupReverseOrder ? ((a.st.placeScore ?? -1) - (b.st.placeScore ?? -1)) : ((b.st.placeScore ?? -1) - (a.st.placeScore ?? -1)));
         tbody.innerHTML = items.map(x => {
-          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="8" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
-          const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
-          return `<tr class="star-row-highlight">
-            <td>#${x.num}</td>
-            <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button></td>
-            <td>${esc(l.jockey)}
+          if (!x.horse) return `<tr
