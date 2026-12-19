@@ -48,7 +48,7 @@
     .editable-note { display: inline-block; min-width: 56px; padding: 2px 6px; border-radius: 4px; outline: none; border: 1px dashed rgba(56, 189, 248, 0.45); background: #090f1d; }
     .table-wrap { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--border); background: #090f1d; max-height: 70vh; }
     table.data-table { width: max-content; min-width: 100%; border-collapse: collapse; direction: ltr; text-align: left; font-family: monospace; font-size: 12px; }
-    table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; min-width: 90px; height: 36px; }
+    table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; min-width: 95px; height: 36px; }
     table.data-table > tbody > tr > td { padding: 8px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid #334155; white-space: nowrap; background: #0d1527; }
     .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
     .log-row td { background: #070c18; color: #cbd5e1; font-size: 11px; padding: 8px 10px; }
@@ -94,7 +94,7 @@
           <label class="card-label">عرض السجلات (للفئة النشطة):</label>
           <div class="btns" style="margin-top:0;">
             <button type="button" id="toggleAllLogsBtn" class="btn">إظهار/إخفاء كل السجلات</button>
-            <button type="button" id="sortPlaceBestBtn" class="btn warn">فرز بالأفضل (مركز/مشاركين)</button>
+            <button type="button" id="sortPlaceBestBtn" class="btn warn">فرز بالأفضل (place/partants)</button>
           </div>
         </div>
       </div>
@@ -108,7 +108,7 @@
         <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
       </div>
 
-      <textarea id="pipeTextInput" class="textarea" placeholder="ترتيب السجل: رقم الخيل | اسمه | مركز/عدد مشاركين | الثمن | التاريخ&#10;مثال: 1 | ATLAS | 2/14 | 60000 | 02/10/2026"></textarea>
+      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا، مثال:&#10;WALD REDA E.GARCH T. 1/16 13/12/26 3626 MRK 1600m 2'05&quot;74&#10;HOUA AL BORAQ M.MOUGHAT A. 2/16 13/12/26 3626 MRK 1600m 2'05&quot;74 NEZ&#10;IYANE L.LAKJAL O. 3/16 13/12/26 3626 MRK 1600m 2'05&quot;74 NEZ 1/2"></textarea>
 
       <div class="btns">
         <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
@@ -149,28 +149,32 @@
 
       <div class="panel-card">
         <label class="card-label" for="todayLineupInput">الصق أسماء مشاركي اليوم (رقم + اسم الحصان):</label>
-        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="1 ATLAS&#10;2 SOUSS"></textarea>
+        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="1 WALD REDA&#10;2 HOUA AL BORAQ&#10;3 IYANE"></textarea>
       </div>
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">انقر على اسم أي حصان لفتح سجل سباقاته</span>
+        <span class="meta">انقر على اسم أي حصان لفتح سجل سباقاته المرتب</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead>
             <tr>
-              <th>رقم الخيل</th>
-              <th>الاسم</th>
-              <th>مركز/عدد مشاركين</th>
-              <th>الثمن</th>
-              <th>التاريخ</th>
-              <th>ملاحظة</th>
+              <th>#</th>
+              <th>cheval</th>
+              <th>jockey</th>
+              <th>place/partants</th>
+              <th>date</th>
+              <th>prix</th>
+              <th>hippodrome</th>
+              <th>distance</th>
+              <th>temps</th>
+              <th>ecart</th>
             </tr>
           </thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -201,12 +205,12 @@
         <table class="data-table">
           <thead id="unifiedTableHead">
             <tr>
-              <th data-col="0"></th>
-              <th data-col="1"></th>
-              <th data-col="2"></th>
-              <th data-col="3"></th>
-              <th data-col="4"></th>
-              <th data-col="5"></th>
+              <th data-col="0" contenteditable="true"></th>
+              <th data-col="1" contenteditable="true"></th>
+              <th data-col="2" contenteditable="true"></th>
+              <th data-col="3" contenteditable="true"></th>
+              <th data-col="4" contenteditable="true"></th>
+              <th data-col="5" contenteditable="true"></th>
             </tr>
           </thead>
           <tbody id="unifiedTableBody"></tbody>
@@ -225,7 +229,7 @@
         { id: "50AA%", slug: "50aa",  title: "50AA% جدول موحد" }
       ];
       const PAGE_SIZE = 100;
-      const RACE_COLS = ["no", "posPart", "prix", "date"];
+      const ENTRY_FIELDS = ["cheval", "jockey", "placePartants", "date", "prix", "hippodrome", "distance", "temps", "ecart"];
 
       let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
       let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
@@ -235,8 +239,8 @@
 
       const el = id => document.getElementById(id);
       const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
-      const getStorageKey = id => "maroc_mix_" + getCatMeta(id).slug + "_v4";
-      const getDbName = id => "MarocMixDB_" + getCatMeta(id).slug.toUpperCase() + "_V4";
+      const getStorageKey = id => "maroc_entries_" + getCatMeta(id).slug + "_v5";
+      const getDbName = id => "MarocEntriesDB_" + getCatMeta(id).slug.toUpperCase() + "_V5";
 
       const cleanVal = v => {
         if (v === undefined || v === null) return "-";
@@ -301,27 +305,92 @@
         return y * 10000 + parseInt(m[2], 10) * 100 + parseInt(m[1], 10);
       }
 
-      function splitHist(val) {
-        const s = cleanVal(val);
-        return s === "-" ? [] : s.split(/\s+\/\s+/).map(x => x.trim()).filter(Boolean);
+      function parseRaceLine(line) {
+        const s = cleanVal(line);
+        if (s === "-") return null;
+        // مثال: WALD REDA E.GARCH T. 1/16 13/12/26 3626 MRK 1600m 2'05"74 NEZ 1/2
+        const ppMatch = s.match(/\b(\d{1,2}\/\d{1,2})\b/);
+        if (!ppMatch) return null;
+
+        const beforePP = s.slice(0, ppMatch.index).trim();
+        const afterPP = s.slice(ppMatch.index + ppMatch[0].length).trim();
+
+        const dateMatch = afterPP.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/);
+        const date = dateMatch ? dateMatch[1] : "-";
+        const restAfterDate = dateMatch ? afterPP.slice(dateMatch.index + dateMatch[0].length).trim() : afterPP;
+
+        const prixMatch = restAfterDate.match(/\b(\d{3,6})\b/);
+        const prix = prixMatch ? prixMatch[1] : "-";
+        const restAfterPrix = prixMatch ? restAfterDate.slice(prixMatch.index + prixMatch[0].length).trim() : restAfterDate;
+
+        const hipMatch = restAfterPrix.match(/\b([A-Z]{2,5})\b/);
+        const hippodrome = hipMatch ? hipMatch[1] : "-";
+        const restAfterHip = hipMatch ? restAfterPrix.slice(hipMatch.index + hipMatch[0].length).trim() : restAfterPrix;
+
+        const distMatch = restAfterHip.match(/\b(\d{3,4}m)\b/i);
+        const distance = distMatch ? distMatch[1] : "-";
+        const restAfterDist = distMatch ? restAfterHip.slice(distMatch.index + distMatch[0].length).trim() : restAfterHip;
+
+        const timeMatch = restAfterDist.match(/(\d+'\d{2}"\d{2}|\d{1,2}:\d{2}[.,]\d{1,2})/);
+        const temps = timeMatch ? timeMatch[1] : "-";
+        const ecart = timeMatch
+          ? cleanVal(restAfterDist.slice(timeMatch.index + timeMatch[0].length).trim())
+          : cleanVal(restAfterDist);
+
+        // فصل الفارس (ينتهي غالباً بحرف متبوع بنقطة مثل T. أو A. أو O.) عن اسم الحصان
+        let cheval = beforePP, jockey = "-";
+        const jMatch = beforePP.match(/^(.*?)\s+([A-Z]{1,3}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-Z]{1,3}\.)?)$/);
+        if (jMatch) {
+          cheval = cleanVal(jMatch[1]);
+          jockey = cleanVal(jMatch[2]);
+        }
+
+        return {
+          cheval,
+          jockey,
+          placePartants: ppMatch[1],
+          date,
+          prix,
+          hippodrome,
+          distance,
+          temps,
+          ecart: ecart || "-"
+        };
+      }
+
+      function parseInputLines(rawText) {
+        const lines = String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const out = [];
+        lines.forEach(line => {
+          if (/\bNON[-\s]?PARTANT\b/i.test(line)) return;
+          const entry = parseRaceLine(line);
+          if (entry && entry.cheval !== "-") out.push(entry);
+        });
+        return out;
       }
 
       function getHorseStats(r) {
-        const pList = splitHist(r.posPart).map(parsePlacePartants).filter(x => x.place !== null && x.partants !== null);
-        let placeLabel = cleanVal(r.posPart), placeScore = null;
-        if (pList.length) {
-          const ap = (pList.reduce((a,b)=>a+b.place,0)/pList.length).toFixed(1);
-          const at = (pList.reduce((a,b)=>a+b.partants,0)/pList.length).toFixed(1);
-          placeLabel = `${ap}/${at} (${pList.length})`;
-          placeScore = pList.reduce((a,b)=>a+(b.score||0),0)/pList.length;
+        const entries = Array.isArray(r.entries) ? r.entries : [];
+        const latest = entries[0] || {};
+        const parsedPP = entries.map(e => parsePlacePartants(e.placePartants)).filter(x => x.place !== null && x.partants !== null);
+        let placeLabel = cleanVal(latest.placePartants), placeScore = null;
+        if (parsedPP.length) {
+          const ap = (parsedPP.reduce((a,b)=>a+b.place,0)/parsedPP.length).toFixed(1);
+          const at = (parsedPP.reduce((a,b)=>a+b.partants,0)/parsedPP.length).toFixed(1);
+          placeLabel = `${ap}/${at} (${parsedPP.length})`;
+          placeScore = parsedPP.reduce((a,b)=>a+(b.score||0),0)/parsedPP.length;
         }
-        const dates = splitHist(r.date);
-        const latestDate = dates[0] || cleanVal(r.date);
-        const prixList = splitHist(r.prix);
-        const latestPrix = prixList[0] || cleanVal(r.prix);
-        const noList = splitHist(r.no);
-        const latestNo = noList[0] || cleanVal(r.no);
-        return { no: latestNo, placeLabel, placeScore, prix: latestPrix, date: latestDate, dateScore: parseDateScore(latestDate) };
+        const date = cleanVal(latest.date);
+        return {
+          count: entries.length,
+          latest,
+          placeLabel,
+          placeScore,
+          date,
+          dateScore: parseDateScore(date),
+          prix: cleanVal(latest.prix),
+          jockey: cleanVal(latest.jockey)
+        };
       }
 
       function invalidateMaps() {
@@ -349,59 +418,21 @@
         return list;
       }
 
-      function parseInputLines(rawText) {
-        const lines = String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        const out = [];
-        lines.forEach((line, idx) => {
-          if (/\bNON[-\s]?PARTANT\b/i.test(line)) return;
-          let parts = line.includes("|") ? line.split("|").map(s => s.trim()) : line.split(/\s+/).map(s => s.trim());
-          let no = String(idx + 1), name = "-", posPart = "-", prix = "-", date = "-";
-
-          if (line.includes("|")) {
-            const firstMatch = (parts[0] || "").match(/^(\d+)\s+(.+)$/);
-            if (firstMatch && parts.length >= 4) {
-              no = firstMatch[1];
-              name = cleanVal(firstMatch[2]);
-              posPart = parsePlacePartants(parts[1]).text;
-              prix = cleanVal(parts[2]);
-              date = cleanVal(parts[3]);
-            } else {
-              no = cleanVal(parts[0] || String(idx + 1));
-              name = cleanVal(parts[1]);
-              posPart = parsePlacePartants(parts[2] || "-").text;
-              prix = cleanVal(parts[3] || "-");
-              date = cleanVal(parts[4] || "-");
-            }
-          } else {
-            const m = line.match(/^(\d+)\s+([A-Za-zÀ-ÿ\u0600-\u06FF\s'-]+?)\s+(\d{1,2}\/\d{1,2})\s+([\d.]+)\s+(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})$/);
-            if (m) {
-              no = m[1]; name = cleanVal(m[2]); posPart = m[3]; prix = m[4]; date = m[5];
-            } else {
-              name = cleanVal(parts[0]);
-            }
-          }
-          if (name !== "-") out.push({ no, name, posPart, prix, date });
-        });
-        return out;
-      }
-
-      function mergeRows(list) {
+      function mergeEntries(entries) {
         invalidateMaps();
         let added = 0, updated = 0;
-        list.forEach((inc, i) => {
-          const k = normKey(inc.name);
+        entries.forEach((entry, i) => {
+          const k = normKey(entry.cheval);
           if (!k) return;
           const existing = horseByKeyMap.get(k);
           if (!existing) {
-            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: inc.name, no: inc.no, posPart: inc.posPart, prix: inc.prix, date: inc.date, note: "-" };
+            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-" };
             rows.push(fresh);
             horseByKeyMap.set(k, fresh);
             added++;
           } else {
-            RACE_COLS.forEach(c => {
-              const v = cleanVal(inc[c]);
-              if (v !== "-") existing[c] = existing[c] === "-" ? v : (v + " / " + existing[c]);
-            });
+            existing.entries = existing.entries || [];
+            existing.entries.unshift(entry);
             updated++;
           }
         });
@@ -449,10 +480,7 @@
           rows = chosen.rows.map((r, i) => ({
             id: r.id || ("h_" + i),
             name: cleanVal(r.name),
-            no: cleanVal(r.no),
-            posPart: cleanVal(r.posPart),
-            prix: cleanVal(r.prix),
-            date: cleanVal(r.date),
+            entries: Array.isArray(r.entries) ? r.entries : [],
             note: cleanVal(r.note)
           })).filter(r => r.name !== "-");
           lineupTextStr = chosen.lineupText || "";
@@ -471,19 +499,34 @@
         renderAll();
       }
 
-      function renderSubLog(r, span) {
-        const nos = splitHist(r.no), pps = splitHist(r.posPart), prixs = splitHist(r.prix), dates = splitHist(r.date);
-        const len = Math.max(nos.length, pps.length, prixs.length, dates.length, 1);
-        const body = Array.from({length: len}, (_, i) => `<tr>
-          <td>${esc(nos[i] || r.no)}</td><td>${esc(pps[i] || r.posPart)}</td><td>${esc(prixs[i] || r.prix)}</td><td>${esc(dates[i] || r.date)}</td>
+      function renderHorseEntriesLog(r, span) {
+        const list = Array.isArray(r.entries) ? r.entries : [];
+        const body = list.map(e => `<tr>
+          <td>${esc(e.cheval)}</td>
+          <td>${esc(e.jockey)}</td>
+          <td>${esc(e.placePartants)}</td>
+          <td>${esc(e.date)}</td>
+          <td>${esc(e.prix)}</td>
+          <td>${esc(e.hippodrome)}</td>
+          <td>${esc(e.distance)}</td>
+          <td>${esc(e.temps)}</td>
+          <td>${esc(e.ecart)}</td>
         </tr>`).join("");
-        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title">سجل ${esc(r.name)}</div><table class="sub-log-table"><thead><tr><th></th><th></th><th></th><th></th></tr></thead><tbody>${body}</tbody></table></div></td></tr>`;
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box">
+          <div class="sub-log-title">سجل ${esc(r.name)} (${list.length} سباق)</div>
+          <table class="sub-log-table">
+            <thead><tr>
+              <th>cheval</th><th>jockey</th><th>place/partants</th><th>date</th><th>prix</th><th>hippodrome</th><th>distance</th><th>temps</th><th>ecart</th>
+            </tr></thead>
+            <tbody>${body || '<tr><td colspan="9">لا توجد سباقات</td></tr>'}</tbody>
+          </table>
+        </div></td></tr>`;
       }
 
       function renderLineup() {
         const tbody = el("lineupParticipantsBody");
         if (!todayLineupItems.length) {
-          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0";
           return;
         }
@@ -491,7 +534,7 @@
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, st: getHorseStats(h) }; }
-          return { num: it.num, horse: null, name: it.name, st: { placeLabel: "-", placeScore: null, prix: "-", date: "-" } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, placeLabel: "-", placeScore: null } };
         });
         items.sort((a, b) => {
           const sa = a.st.placeScore ?? -1, sb = b.st.placeScore ?? -1;
@@ -499,17 +542,22 @@
         });
         tbody.innerHTML = items.map(x => {
           if (!x.horse) {
-            return `<tr class="star-row-highlight"><td>#${x.num} <span class="sep">|</span></td><td><span class="gold-star">★</span>${esc(x.name)} <span class="meta">(غير موجود في ${esc(activeCat)})</span> <span class="sep">|</span></td><td>- <span class="sep">|</span></td><td>- <span class="sep">|</span></td><td>- <span class="sep">|</span></td><td>- <span class="sep">|</span></td></tr>`;
+            return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="8" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           }
+          const l = x.st.latest;
           const isOpen = !!openParticipantLogIds[x.horse.id];
-          const sub = isOpen ? renderSubLog(x.horse, 6) : "";
+          const sub = isOpen ? renderHorseEntriesLog(x.horse, 10) : "";
           return `<tr class="star-row-highlight">
-            <td>#${x.num} <span class="sep">|</span></td>
-            <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button> <span class="sep">|</span></td>
-            <td>${esc(x.st.placeLabel)} <span class="sep">|</span></td>
-            <td>${esc(x.st.prix)} <span class="sep">|</span></td>
-            <td>${esc(x.st.date)} <span class="sep">|</span></td>
-            <td>${esc(x.horse.note)} <span class="sep">|</span></td>
+            <td>#${x.num}</td>
+            <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button></td>
+            <td>${esc(l.jockey)}</td>
+            <td>${esc(x.st.placeLabel)}</td>
+            <td>${esc(l.date)}</td>
+            <td>${esc(l.prix)}</td>
+            <td>${esc(l.hippodrome)}</td>
+            <td>${esc(l.distance)}</td>
+            <td>${esc(l.temps)}</td>
+            <td>${esc(l.ecart)}</td>
           </tr>${sub}`;
         }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
@@ -518,7 +566,7 @@
       function renderUnified() {
         const tbody = el("unifiedTableBody");
         const q = searchQuery.trim().toLowerCase();
-        const filtered = q ? rows.filter(r => `${r.no} ${r.name} ${r.posPart} ${r.prix} ${r.date} ${r.note}`.toLowerCase().includes(q)) : rows;
+        const filtered = q ? rows.filter(r => JSON.stringify(r).toLowerCase().includes(q)) : rows;
         const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
         currentPage = Math.min(Math.max(1, currentPage), totalPages);
         el("pageIndicator").textContent = `صفحة ${currentPage} / ${totalPages} (${filtered.length})`;
@@ -535,7 +583,6 @@
         built.sort((a, b) => {
           if (sortMode === "place") return ((a.st.placeScore ?? -1) - (b.st.placeScore ?? -1)) * dir;
           if (sortMode === "date") return (a.st.dateScore - b.st.dateScore) * dir;
-          if (sortMode === "no") return String(a.st.no).localeCompare(String(b.st.no), undefined, { numeric: true }) * dir;
           if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * dir;
           if (sortMode === "prix") return String(a.st.prix).localeCompare(String(b.st.prix), undefined, { numeric: true }) * dir;
           return String(a.r.note).localeCompare(String(b.r.note)) * dir;
@@ -544,9 +591,9 @@
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
           const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
-          const sub = isOpen ? renderSubLog(r, 6) : "";
+          const sub = isOpen ? renderHorseEntriesLog(r, 6) : "";
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
-            <td>${esc(st.no)} <span class="sep">|</span></td>
+            <td>${st.count} <span class="sep">|</span></td>
             <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button> <span class="sep">|</span></td>
             <td>${esc(st.placeLabel)} <span class="sep">|</span></td>
             <td>${esc(st.prix)} <span class="sep">|</span></td>
@@ -562,9 +609,9 @@
       function handleAppend(clearAfter) {
         const parsed = parseInputLines(el("pipeTextInput").value);
         if (!parsed.length) return setStatus("لم يتم العثور على سطور صالحة.", true);
-        const st = mergeRows(parsed);
+        const st = mergeEntries(parsed);
         if (clearAfter) el("pipeTextInput").value = "";
-        saveState(`تمت إضافة ${st.added} وتحديث ${st.updated} في ${activeCat}.`, false);
+        saveState(`تمت إضافة ${st.added} حصان وتحديث ${st.updated} سجل في ${activeCat}.`, false);
         renderAll();
       }
 
@@ -575,7 +622,7 @@
       el("previewParseBtn").addEventListener("click", () => {
         const p = parseInputLines(el("pipeTextInput").value);
         el("parsePreviewBox").style.display = "block";
-        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.no} | ${x.name} | ${x.posPart} | ${x.prix} | ${x.date}`).join("\n") || "لا يوجد";
+        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.cheval} | ${x.jockey} | ${x.placePartants} | ${x.date} | ${x.prix} | ${x.hippodrome} | ${x.distance} | ${x.temps} | ${x.ecart}`).join("\n") || "لا يوجد";
       });
 
       function syncLineup() {
@@ -596,11 +643,12 @@
       el("clearLineupBtn").addEventListener("click", clearLineup);
       el("tableClearStarBtn").addEventListener("click", clearLineup);
 
-      el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "place"; sortAsc = false; renderUnified(); setStatus("تم الفرز بالأفضل حسب مركز/عدد مشاركين.", false); });
+      el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "place"; sortAsc = false; renderUnified(); setStatus("تم الفرز بالأفضل حسب place/partants.", false); });
 
-      const COL_MODES = ["no", "name", "place", "prix", "date", "note"];
+      const COL_MODES = ["count", "name", "place", "prix", "date", "note"];
       el("unifiedTableHead").addEventListener("click", e => {
-        const th = e.target.closest("th[data-col]"); if (!th) return;
+        const th = e.target.closest("th[data-col]");
+        if (!th || document.activeElement === th) return;
         const mode = COL_MODES[Number(th.dataset.col)] || "date";
         sortAsc = sortMode === mode ? !sortAsc : (mode !== "place" && mode !== "date");
         sortMode = mode; renderUnified();
@@ -645,16 +693,36 @@
         const f = el("backupFileInput").files?.[0]; if (!f) return;
         const rd = new FileReader();
         rd.onload = ev => {
-          try { const obj = JSON.parse(ev.target.result); if (Array.isArray(obj.rows)) { mergeRows(obj.rows); saveState("تم الاستيراد.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); }
+          try {
+            const obj = JSON.parse(ev.target.result);
+            if (Array.isArray(obj.rows)) {
+              obj.rows.forEach(r => {
+                if (Array.isArray(r.entries)) mergeEntries(r.entries);
+              });
+              saveState("تم الاستيراد.", false); renderAll();
+            }
+          } catch (e) { setStatus("JSON غير صالح.", true); }
         };
         rd.readAsText(f, "utf-8");
       });
       el("copyBackupJsonBtn").addEventListener("click", () => { const t = JSON.stringify(buildPayload()); el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ JSON.", false); });
-      el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRows(obj.rows); saveState("تم الدمج.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("copyFullTableBtn").addEventListener("click", () => { const t = rows.map(r=>`${r.no} | ${r.name} | ${r.posPart} | ${r.prix} | ${r.date}`).join("\n"); el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ السجل.", false); });
+      el("restoreMergeJsonBtn").addEventListener("click", () => {
+        try {
+          const obj = JSON.parse(el("backupJsonBox").value);
+          if (Array.isArray(obj.rows)) { obj.rows.forEach(r => { if (Array.isArray(r.entries)) mergeEntries(r.entries); }); saveState("تم الدمج.", false); renderAll(); }
+        } catch (e) { setStatus("JSON غير صالح.", true); }
+      });
+      el("restoreReplaceJsonBtn").addEventListener("click", () => {
+        try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); }
+      });
+      el("copyFullTableBtn").addEventListener("click", () => {
+        const lines = [];
+        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.hippodrome} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
+        const t = lines.join("\n");
+        el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ السجل.", false);
+      });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h); return `#${it.num} ${h.name} | ${st.placeLabel} | ${st.prix} | ${st.date}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} | ${l.jockey || "-"} | ${l.placePartants || "-"} | ${l.date || "-"} | ${l.prix || "-"} | ${l.hippodrome || "-"} | ${l.distance || "-"} | ${l.temps || "-"}`; }).join("\n");
         el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); setStatus("تم نسخ بيانات المشاركين.", false);
       });
       el("copyLineupShortBtn").addEventListener("click", () => { const t = todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"); el("backupJsonBox").value = t; navigator.clipboard?.writeText(t).catch(()=>{}); });
