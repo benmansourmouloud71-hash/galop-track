@@ -165,7 +165,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">انقر على اسم أي مسافة/مضمار لفرز المشاركين (أسرع توقيت معدّل + أقل فجوة)</span>
+        <span class="meta">انقر على خانة أي مسافة/مضمار لفرز المشاركين (متوسط التوقيت المعدّل + متوسط الفجوة)</span>
       </div>
 
       <div class="table-wrap">
@@ -486,26 +486,35 @@
         }).slice(0, 10);
       }
 
+      // متوسط التوقيت المعدّل ومتوسط الفجوة لكل مسافة/مضمار
       function computeDistStatsMap(entries) {
-        const map = new Map();
+        const groups = new Map();
         (Array.isArray(entries) ? entries : []).forEach(e => {
           const key = getDistHipKey(e);
           const sec = parseTimeToSeconds(e?.temps);
           if (!key || sec === null) return;
           const cum = computeRaceCumulativeGap(e);
-          const cumVal = (cum.lengths !== null && isFinite(cum.lengths)) ? cum.lengths : 99;
-          const adjSec = (!cum.isFar && cum.lengths !== null) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec;
+          const adjSec = (!cum.isFar && cum.lengths !== null && isFinite(cum.lengths))
+            ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec;
 
-          if (!map.has(key)) {
-            map.set(key, { key, bestSec: sec, bestCum: cumVal, bestCumLabel: cum.label, bestAdjSec: adjSec, count: 1 });
-          } else {
-            const cur = map.get(key);
-            cur.count += 1;
-            const isBetter = (adjSec < cur.bestAdjSec) || (adjSec === cur.bestAdjSec && cumVal < cur.bestCum);
-            if (isBetter) {
-              cur.bestSec = sec; cur.bestCum = cumVal; cur.bestCumLabel = cum.label; cur.bestAdjSec = adjSec;
-            }
+          if (!groups.has(key)) {
+            groups.set(key, { key, sumAdj: 0, count: 0, cumSum: 0, cumCount: 0, hasFar: false });
           }
+          const g = groups.get(key);
+          g.sumAdj += adjSec;
+          g.count += 1;
+          if (cum.lengths !== null && isFinite(cum.lengths)) {
+            if (cum.isFar) g.hasFar = true;
+            else { g.cumSum += cum.lengths; g.cumCount += 1; }
+          }
+        });
+
+        const map = new Map();
+        groups.forEach((g, key) => {
+          const avgAdjSec = g.sumAdj / g.count;
+          const avgCum = g.cumCount > 0 ? (g.cumSum / g.cumCount) : (g.hasFar ? 99 : null);
+          const avgCumLabel = avgCum === null ? "-" : (g.hasFar && g.cumCount === 0 ? "LOIN" : (Number.isInteger(avgCum) ? `${avgCum}L` : `${avgCum.toFixed(2).replace(/\.?0+$/, "")}L`));
+          map.set(key, { key, avgAdjSec, avgCum, avgCumLabel, count: g.count });
         });
         return map;
       }
@@ -513,8 +522,8 @@
       function renderDistCell(distMap, key) {
         const x = distMap.get(key);
         if (!x) return "-";
-        const cumColor = x.bestCum < 10 ? "#facc15" : "#94a3b8";
-        return `<span style="color:#34d399;font-weight:700;">${esc(formatSecondsToTime(x.bestAdjSec, false))}</span> / <span style="color:${cumColor};font-weight:700;">${esc(x.bestCumLabel)}</span>`;
+        const cumColor = (x.avgCum !== null && x.avgCum < 10) ? "#facc15" : "#94a3b8";
+        return `<span style="color:#34d399;font-weight:700;" title="متوسط توقيت معدّل (${x.count})">${esc(formatSecondsToTime(x.avgAdjSec, false))}</span> / <span style="color:${cumColor};font-weight:700;" title="متوسط الفجوة">${esc(x.avgCumLabel)}</span>`;
       }
 
       function compareByDistKey(aMap, bMap, key, asc) {
@@ -523,8 +532,9 @@
         if (a && !b) return -1;
         if (!a && b) return 1;
         const dir = asc ? 1 : -1;
-        if (a.bestAdjSec !== b.bestAdjSec) return (a.bestAdjSec - b.bestAdjSec) * dir;
-        return (a.bestCum - b.bestCum) * dir;
+        if (a.avgAdjSec !== b.avgAdjSec) return (a.avgAdjSec - b.avgAdjSec) * dir;
+        const aCum = a.avgCum ?? 999, bCum = b.avgCum ?? 999;
+        return (aCum - bCum) * dir;
       }
 
       function computeAvgTimesByDistHip(entries) {
@@ -800,7 +810,7 @@
 
       function renderLineupHead() {
         const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅";
-        const distHeaders = allDistKeys.map(k => `<th data-lineup-dist="${esc(k)}" title="فرز حسب ${esc(k)} (أسرع توقيت معدّل + أقل فجوة)">${esc(k)} <span class="sort-arrow">${arrow(k)}</span></th>`).join("");
+        const distHeaders = allDistKeys.map(k => `<th data-lineup-dist="${esc(k)}" title="فرز حسب متوسط ${esc(k)} (أسرع توقيت معدّل + أقل فجوة)">${esc(k)} <span class="sort-arrow">${arrow(k)}</span></th>`).join("");
         el("lineupParticipantsHead").innerHTML = `<tr>
           <th>#</th>
           <th>cheval</th>
@@ -872,7 +882,7 @@
 
       function renderUnifiedHead() {
         const arrow = (m, k) => (sortMode === m && (!k || sortDistKey === k)) ? (sortAsc ? "↑" : "↓") : "⇅";
-        const distHeaders = allDistKeys.map(k => `<th data-uni-dist="${esc(k)}" title="فرز حسب ${esc(k)} (أسرع توقيت معدّل + أقل فجوة)">${esc(k)} <span class="sort-arrow">${arrow("dist", k)}</span></th>`).join("");
+        const distHeaders = allDistKeys.map(k => `<th data-uni-dist="${esc(k)}" title="فرز حسب متوسط ${esc(k)} (أسرع توقيت معدّل + أقل فجوة)">${esc(k)} <span class="sort-arrow">${arrow("dist", k)}</span></th>`).join("");
         el("unifiedTableHead").innerHTML = `<tr>
           <th data-col="count">عدد السباقات</th>
           <th data-col="cum">تجمع التراكم</th>
@@ -1007,7 +1017,7 @@
           const k = dTh.dataset.lineupDist;
           if (lineupSortField === k) lineupSortAsc = !lineupSortAsc;
           else { lineupSortField = k; lineupSortAsc = true; }
-          updateTitles(); saveState(`تم فرز المشاركين حسب ${k} (أسرع توقيت معدّل + أقل فجوة).`, false);
+          updateTitles(); saveState(`تم فرز المشاركين حسب متوسط ${k}.`, false);
           renderLineup(); return;
         }
         const sTh = e.target.closest("th[data-lineup-sort]");
