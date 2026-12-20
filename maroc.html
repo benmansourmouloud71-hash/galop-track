@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v4.6)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v4.7)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -86,7 +86,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v4.6</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v4.7</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -119,7 +119,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v4.6)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v4.7)...</div>
     </div>
 
     <div class="box">
@@ -137,6 +137,7 @@
         <button type="button" id="clearTextOnlyBtn" class="btn warn">مسح النص فقط</button>
         <button type="button" id="copyFullTableBtn" class="btn ok">نسخ السجل كاملاً</button>
         <button type="button" id="sortAndPurgeDupesBtn" class="btn warn">فرز مدقق وحذف تكرار السجل</button>
+        <button type="button" id="cleanJunkHorsesBtn" class="btn danger">تنظيف الخيول الوهمية</button>
         <button type="button" id="downloadBackupBtn" class="btn primary">تحميل نسخة الفئة (JSON)</button>
         <button type="button" id="uploadBackupBtn" class="btn warn">استيراد JSON</button>
         <button type="button" id="savePageNowBtn" class="btn primary">حفظ الآن</button>
@@ -174,7 +175,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v4.6 — AI Note تشريحي للسباقات الغالية (إيجابيات + سلبيات)</span>
+        <span class="meta">v4.7 — مطابقة صارمة + تنظيف الأسطر الوهمية</span>
       </div>
 
       <div class="table-wrap">
@@ -252,6 +253,15 @@
       };
       const esc = s => String(s ?? "-").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       const normKey = s => cleanVal(s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+
+      function isJunkHorseName(name) {
+        const s = cleanVal(name);
+        if (s === "-") return true;
+        if (/^\d+\s+/.test(s)) return true; // مثل "3 MORHISSONNE 1"
+        if (/^(?:partants|rtants|cheval|jockey|prix|date|distance|temps|ecart)\b/i.test(s)) return true;
+        if (/\{.*\}|\[.*\]/.test(s)) return true;
+        return false;
+      }
 
       function personTokens(name) {
         return cleanVal(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -582,72 +592,51 @@
         return { avgSec: tCount ? sumAdj / tCount : null, topPrix, html: `<span class="mt-chain">${parts.map(esc).join('<span class="mt-sep">|</span>')}</span>`, plain: parts.join(" | ") };
       }
 
-      // ذكاء اصطناعي تشريحي للسباقات الغالية المستوى (إيجابيات + سلبيات)
       function computeHighPrixAiAnalysis(entries, jockeyRank, trainerRank, daysSince, gapInfo) {
         const list = Array.isArray(entries) ? entries : [];
         if (!list.length) return { score: 0, label: "بلا سجل — لا يمكن تقييم السباقات الغالية.", cls: "ai-low", plain: "بلا سجل" };
-
-        const priced = list
-          .map(e => ({ e, prix: parseInt(cleanVal(e?.prix), 10) || 0 }))
-          .filter(x => x.prix > 0);
-
+        const priced = list.map(e => ({ e, prix: parseInt(cleanVal(e?.prix), 10) || 0 })).filter(x => x.prix > 0);
         const maxPrix = priced.length ? Math.max(...priced.map(x => x.prix)) : 0;
         const highThreshold = maxPrix > 0 ? maxPrix * 0.8 : 0;
         const highRaces = priced.filter(x => x.prix >= highThreshold);
-
-        const pros = [];
-        const cons = [];
+        const pros = [], cons = [];
         let score = 55;
-
-        if (!highRaces.length) {
-          cons.push("لا توجد جوائز رقمية موثقة");
-          score -= 12;
-        } else {
+        if (!highRaces.length) { cons.push("لا توجد جوائز رقمية موثقة"); score -= 12; }
+        else {
           let highPctSum = 0, highPctCnt = 0, highWins = 0, highPodiums = 0, highFar = 0, highGapSum = 0, highGapCnt = 0;
           highRaces.forEach(({ e }) => {
-            const pp = parsePlacePartants(e.placePartants);
-            const gap = computeRaceCumulativeGap(e);
+            const pp = parsePlacePartants(e.placePartants), gap = computeRaceCumulativeGap(e);
             if (pp.place !== null && pp.partants !== null && pp.partants > 1) {
-              const pct = ((pp.partants - pp.place) / (pp.partants - 1)) * 100;
-              highPctSum += pct; highPctCnt++;
-              if (pp.place === 1) highWins++;
-              if (pp.place <= 3) highPodiums++;
+              highPctSum += ((pp.partants - pp.place) / (pp.partants - 1)) * 100; highPctCnt++;
+              if (pp.place === 1) highWins++; if (pp.place <= 3) highPodiums++;
             }
             if (gap.isFar) highFar++;
             if (gap.lengths !== null && isFinite(gap.lengths)) { highGapSum += gap.lengths; highGapCnt++; }
           });
-
           const avgHighPct = highPctCnt ? (highPctSum / highPctCnt) : 40;
           const avgHighGap = highGapCnt ? (highGapSum / highGapCnt) : null;
-
           if (highWins > 0) { pros.push(`فوز غالٍ (${highWins})`); score += 14; }
           if (highPodiums > 0 && highWins === 0) { pros.push(`منصة في الغالي (${highPodiums})`); score += 9; }
           if (avgHighPct >= 62) { pros.push(`صمود قوي (${Math.round(avgHighPct)}%)`); score += 8; }
           if (avgHighGap !== null && avgHighGap <= 4.5) { pros.push(`قرب ممتاز (${avgHighGap.toFixed(1)}L)`); score += 7; }
           if (highRaces.length >= 2) { pros.push(`خبرة متكررة (${highRaces.length} سباقات)`); score += 4; }
           else { cons.push("عينة غالية محدودة (سباق 1)"); score -= 4; }
-
           if (highFar > 0) { cons.push(`ابتعاد حاد LOIN (${highFar})`); score -= Math.min(18, highFar * 9); }
           if (avgHighGap !== null && avgHighGap > 9) { cons.push(`فجوة كبيرة أمام الكبار (${avgHighGap.toFixed(1)}L)`); score -= 12; }
           if (avgHighPct < 38) { cons.push(`تراجع في المستوى العالي (${Math.round(avgHighPct)}%)`); score -= 11; }
         }
-
-        // مقارنة آخر سباق بالسقف الغالي
         const sorted = list.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
         const lastPrix = parseInt(cleanVal(sorted[0]?.prix), 10) || 0;
         if (maxPrix > 0 && lastPrix > 0) {
           if (lastPrix >= highThreshold) { pros.push(`آخر ظهور عند السقف (${lastPrix})`); score += 4; }
           else if (lastPrix < maxPrix * 0.65) { cons.push(`نزول للجوائز الأقل (${lastPrix}/${maxPrix})`); score -= 6; }
         }
-
         if (daysSince && daysSince.days !== null && daysSince.days > 140) { cons.push(`غياب طويل (${daysSince.days}ي)`); score -= 7; }
         if (jockeyRank && jockeyRank.pct >= 62) score += 3;
         if (trainerRank && trainerRank.pct >= 62) score += 2;
-
         score = Math.max(10, Math.min(99, Math.round(score)));
         const cls = score >= 70 ? "ai-top" : (score >= 52 ? "ai-mid" : "ai-low");
         const verdict = score >= 70 ? "مؤهل للغالي" : (score >= 52 ? "مزدوج الحدّ" : "مكشوف في الغالي");
-
         const proTxt = pros.length ? `إيجابيات: ${pros.slice(0, 2).join("، ")}` : "إيجابيات: لا يوجد تفوق واضح";
         const conTxt = cons.length ? `سلبيات: ${cons.slice(0, 2).join("، ")}` : "سلبيات: بلا انهيار مسجل";
         const summary = `${score}/100 [${verdict} · سقف ${maxPrix || "-"}] — ${proTxt} | ${conTxt}`;
@@ -679,13 +668,17 @@
         const hipMatch = s.match(/\b([A-Z]{2,5})\b/);
         const distMatch = s.match(/\b(\d{3,4}m)\b/i);
         const timeMatch = s.match(/(\d+'\d{2}"\d{2}|\d{1,2}:\d{2}[.,]\d{1,2})/);
+        if (!ppMatch && !dateMatch && !distMatch && !timeMatch) return null;
         const beforePP = ppMatch ? s.slice(0, ppMatch.index).trim() : s;
         let cheval = beforePP, jockey = "-";
         const jMatch = beforePP.match(/^(.*?)\s+([A-Z]{1,3}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-Z]{1,3}\.)?)$/);
         if (jMatch && jMatch[1].trim().length >= 2) { cheval = cleanVal(jMatch[1]); jockey = cleanVal(jMatch[2]); }
-        else if (/^[A-ZÀ-ÿ0-9\s'\-\.]{2,}$/.test(s) && !ppMatch && !dateMatch) { lastCurrentHorse = cleanVal(s); return { __headerOnly: true, cheval: lastCurrentHorse }; }
-        if (cheval === "-" && lastCurrentHorse) cheval = lastCurrentHorse;
-        if (cheval === "-") cheval = s.slice(0, 32);
+        else {
+          const toks = beforePP.split(/\s+/).filter(Boolean);
+          if (toks.length >= 1) cheval = cleanVal(toks[0]);
+          if (toks.length >= 2 && /^[A-Z]{1,3}\.[A-ZÀ-ÿ'\-]+/i.test(toks[1])) jockey = cleanVal(toks[1]);
+        }
+        if (isJunkHorseName(cheval)) return null;
         const ecart = timeMatch ? cleanVal(s.slice(timeMatch.index + timeMatch[0].length).trim()) : (ppMatch ? cleanVal(s.slice(ppMatch.index + ppMatch[0].length).replace(/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b|\b\d{3,6}\b|\b[A-Z]{2,5}\b|\b\d{3,4}m\b/gi, "").trim()) : "-");
         return { cheval, jockey, trainer, placePartants: ppMatch ? ppMatch[1].replace(/\s+/g, "") : "-", date: dateMatch ? dateMatch[1] : "-", prix: prixMatch ? prixMatch[1] : "-", hippodrome: hipMatch ? hipMatch[1] : "-", distance: distMatch ? distMatch[1] : "-", temps: timeMatch ? timeMatch[1] : "-", ecart: ecart || "-", rawLine };
       }
@@ -695,8 +688,7 @@
         const out = [];
         String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach(line => {
           const p = parseRaceLine(line);
-          if (!p || p.__headerOnly) return;
-          out.push(p);
+          if (p) out.push(p);
         });
         return out;
       }
@@ -764,6 +756,7 @@
         let addedHorses = 0, addedRaces = 0, dedupedRaces = 0;
         const touched = new Set();
         entries.forEach((entry, i) => {
+          if (isJunkHorseName(entry.cheval)) return;
           const k = normKey(entry.cheval); if (!k) return;
           const eTrainer = cleanVal(entry.trainer);
           let existing = findHorseByKeySmart(k);
@@ -784,7 +777,7 @@
       function mergeRowsPayload(payloadRows) {
         if (!Array.isArray(payloadRows)) return;
         payloadRows.forEach((r, i) => {
-          const name = cleanVal(r?.name); if (name === "-") return;
+          const name = cleanVal(r?.name); if (name === "-" || isJunkHorseName(name)) return;
           const k = normKey(name), entries = Array.isArray(r?.entries) ? r.entries : [], trainer = cleanVal(r?.trainer || r?.entraineur);
           let existing = findHorseByKeySmart(k);
           if (!existing) { existing = { id: r.id || ("h_" + activeCat + "_" + i), name, entries: entries.slice(), note: cleanVal(r?.note), trainer }; rows.push(existing); horseByKeyMap.set(k, existing); }
@@ -807,7 +800,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v4.6</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v4.7</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -831,7 +824,7 @@
         todayDateStr = (primaryLocal && primaryLocal.todayDateStr) || getCurrentDate(); el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v4.6.`, false);
+        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v4.7.`, false);
         const idbObj = await loadIdb(catId);
         if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
           mergeRowsPayload(idbObj.rows);
@@ -839,7 +832,7 @@
           syncTrainersFromLineup();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v4.6.`, false);
+          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v4.7.`, false);
         }
       }
 
@@ -951,12 +944,21 @@
       function handleAppend(clearAfter) {
         const rawLines = String(el("pipeTextInput").value || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         const parsed = parseInputLines(el("pipeTextInput").value);
-        if (!parsed.length) return setStatus("لم يتم العثور على سطور صالحة.", true);
+        if (!parsed.length) return setStatus("لم يتم العثور على سطور سباقات صالحة.", true);
         const st = mergeEntries(parsed);
         if (clearAfter) el("pipeTextInput").value = "";
         saveState(`تمت معالجة ${rawLines.length} سطر (إضافة ${st.addedHorses} حصان، فرز وحذف ${st.dedupedRaces} سباق مكرر داخل السجلات) في ${activeCat}.`, false);
         renderAll();
       }
+
+      el("cleanJunkHorsesBtn").addEventListener("click", () => {
+        const before = rows.length;
+        rows = rows.filter(r => !isJunkHorseName(r.name));
+        const removed = before - rows.length;
+        invalidateMaps();
+        saveState(`تم تنظيف ${removed} صف وهمي/ملوث. المتبقي: ${rows.length} حصان.`, false);
+        renderAll();
+      });
 
       document.addEventListener("click", e => {
         const cBtn = e.target.closest("[data-copy-text]");
@@ -975,7 +977,7 @@
           const [horseId, idxStr, field] = editEl.dataset.entryEdit.split("|"), h = horseByIdMap.get(horseId), idx = parseInt(idxStr, 10);
           if (h && Array.isArray(h.entries) && h.entries[idx]) {
             const val = cleanVal(editEl.textContent); h.entries[idx][field] = val;
-            if (field === "cheval" && val !== "-") h.name = val;
+            if (field === "cheval" && val !== "-" && !isJunkHorseName(val)) h.name = val;
             h.entries = dedupeAndSortHorseEntries(h.entries).entries;
             invalidateMaps(); saveState(`تم حفظ وفرز تعديل ${field} لـ ${h.name}.`, false); renderAll();
           }
@@ -1026,6 +1028,7 @@
       el("sortAndPurgeDupesBtn").addEventListener("click", () => {
         const m = new Map(); let removedEntries = 0;
         rows.forEach(r => {
+          if (isJunkHorseName(r.name)) return;
           const k = normKey(r.name); if (!k) return;
           if (!m.has(k)) { const res = dedupeAndSortHorseEntries(r.entries); r.entries = res.entries; removedEntries += res.removed; m.set(k, r); }
           else { const target = m.get(k); target.entries = (target.entries || []).concat(r.entries || []); const res = dedupeAndSortHorseEntries(target.entries); removedEntries += (target.entries.length - res.entries.length); target.entries = res.entries; }
@@ -1038,7 +1041,7 @@
       el("backupFileInput").addEventListener("change", () => { const f = el("backupFileInput").files?.[0]; if (!f) return; const rd = new FileReader(); rd.onload = ev => { try { const obj = JSON.parse(ev.target.result); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); syncTrainersFromLineup(); saveState("تم الاستيراد مع الفرز المدقق.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } }; rd.readAsText(f, "utf-8"); });
       el("copyBackupJsonBtn").addEventListener("click", () => copyTextFast(JSON.stringify(buildPayload()), "JSON"));
       el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); syncTrainersFromLineup(); saveState("تم الدمج مع الفرز المدقق.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; rows.forEach(r => { r.entries = dedupeAndSortHorseEntries(r.entries).entries; }); invalidateMaps(); syncTrainersFromLineup(); saveState("تم الاستبدال مع الفرز المدقق.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
+      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows.filter(r => !isJunkHorseName(r.name)); rows.forEach(r => { r.entries = dedupeAndSortHorseEntries(r.entries).entries; }); invalidateMaps(); syncTrainersFromLineup(); saveState("تم الاستبدال مع الفرز المدقق.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
       el("copyFullTableBtn").addEventListener("click", () => { const lines = []; rows.forEach(r => (r.entries || []).forEach(e => lines.push(e.rawLine || `${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim()))); copyTextFast(lines.join("\n"), "السجل كاملاً"); });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
         const t = todayLineupItems.map(it => {
