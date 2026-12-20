@@ -1,31 +1,704 @@
-      function parseLineup(rawText) {
-        const list = [];
-        const lines = String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        lines.forEach((line, idx) => {
-          if (/^\d{1,2}$/.test(line)) return;
-          let rest = line, num = idx + 1;
-          const numMatch = line.match(/^\s*(\d{1,2})[\s\.\-\):]+(.+)$/);
-          if (numMatch) { num = parseInt(numMatch[1], 10); rest = numMatch[2].trim(); }
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>الخيول المغربية — 5 جداول موحدة (v4.2)</title>
+  <style>
+    :root {
+      --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
+      --text: #f8fafc; --muted: #94a3b8; --border: #283548;
+      --accent: #38bdf8; --ok: #34d399; --danger: #f87171; --gold: #facc15;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; padding: 12px; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; font-size: 14px; }
+    .wrap { max-width: 1920px; margin: 0 auto; }
+    .box { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .unified-box-border { border: 2px solid var(--accent); }
+    .participants-box-border { border: 2px solid var(--ok); }
+    .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    h1, h2 { margin: 0; color: var(--accent); font-size: 15px; }
+    .ver-badge { display: inline-block; background: #172540; color: var(--gold); border: 1px solid var(--gold); border-radius: 6px; padding: 1px 7px; font-size: 11px; margin-right: 6px; font-family: monospace; }
+    .meta { font-size: 12px; color: var(--muted); }
+    .cat-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .cat-tab { padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 800; font-size: 12px; cursor: pointer; }
+    .cat-tab.active { background: var(--accent); color: #041824; border-color: var(--accent); }
+    .top-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+    .panel-card { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .card-label { display: block; font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+    .dist-input, .textarea, .lineup-textarea, .backup-box { width: 100%; background: #090f1d; color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-family: monospace; direction: ltr; text-align: left; outline: none; }
+    .dist-input { padding: 7px 10px; font-size: 12px; }
+    .textarea { min-height: 110px; padding: 9px; font-size: 12px; resize: vertical; }
+    .lineup-textarea { min-height: 82px; padding: 8px; font-size: 12px; resize: vertical; }
+    .backup-box { min-height: 82px; padding: 8px; font-size: 11px; resize: vertical; margin-top: 8px; }
+    .preview-box { margin-top: 10px; background: #070c18; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 11px; direction: ltr; text-align: left; max-height: 180px; overflow-y: auto; display: none; white-space: pre-wrap; color: #cbd5e1; }
+    .btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .btn { padding: 8px 11px; border-radius: 8px; font-size: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
+    .btn.primary { background: var(--accent); color: #041824; border-color: var(--accent); }
+    .btn.ok { background: #10b981; color: #041b12; border-color: #10b981; }
+    .btn.warn { background: #1e293b; color: #fde68a; border-color: #eab308; }
+    .btn.danger { background: rgba(248, 113, 113, 0.15); color: #fca5a5; border-color: #ef4444; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .arrow-sort-btn { background: var(--accent); color: #041824; border: 1px solid var(--accent); border-radius: 8px; padding: 6px 12px; font-family: monospace; font-size: 14px; font-weight: 900; cursor: pointer; }
+    .table-inline-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pager-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-bottom: 8px; background: #090f1d; border: 1px solid var(--border); border-radius: 8px; }
+    .search-box-inline { flex: 1; min-width: 190px; background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-family: monospace; font-size: 12px; direction: ltr; text-align: left; outline: none; }
+    .gold-star { color: var(--gold); font-weight: 900; margin: 0 3px; }
+    .star-row-highlight { background: rgba(250, 204, 21, 0.06) !important; }
+    .top-prix-row td { background: rgba(250, 204, 21, 0.08) !important; }
+    .editable-note { display: inline-block; min-width: 56px; padding: 2px 6px; border-radius: 4px; outline: none; border: 1px dashed rgba(56, 189, 248, 0.45); background: #090f1d; }
+    .editable-cell { min-width: 68px; outline: none; border-radius: 4px; padding: 2px 5px; border: 1px dashed rgba(148, 163, 184, 0.35); background: #0b1324; }
+    .editable-cell:focus { border-color: var(--accent); background: #070e1c; }
+    .mini-copy-btn { background: #172540; color: var(--accent); border: 1px solid #334155; border-radius: 5px; padding: 2px 6px; font-size: 10px; cursor: pointer; margin-left: 4px; }
+    .table-wrap { display: block; width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--border); background: #090f1d; max-height: 75vh; }
+    table.data-table { width: max-content; min-width: 100%; border-collapse: collapse; direction: ltr; text-align: left; font-family: monospace; font-size: 12px; }
+    table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; min-width: 95px; height: 36px; }
+    table.data-table > tbody > tr > td { padding: 8px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid #334155; white-space: nowrap; background: #0d1527; }
+    .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
+    .jockey-rank-pill { color: var(--gold); font-weight: 800; }
+    .trainer-rank-pill { color: var(--ok); font-weight: 800; }
+    .jockey-samples { color: var(--muted); font-size: 10px; margin-left: 3px; }
+    .prix-tag { color: var(--gold); font-weight: 800; }
+    .mt-chain { color: var(--accent); font-weight: 700; font-size: 11px; }
+    .mt-sep { color: var(--muted); margin: 0 3px; }
+    .ai-pill { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: 700; font-size: 11px; max-width: 340px; white-space: normal; line-height: 1.35; }
+    .ai-top { background: rgba(52, 211, 153, 0.16); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.45); }
+    .ai-mid { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.45); }
+    .ai-low { background: rgba(248, 113, 113, 0.16); color: var(--danger); border: 1px solid rgba(248, 113, 113, 0.45); }
+    .log-row td { background: #070c18; color: #cbd5e1; font-size: 11px; padding: 8px 10px; }
+    .sub-log-box { border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; background: #090f1d; }
+    .sub-log-title { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #111b30; color: var(--gold); font-weight: 700; font-size: 11px; border-bottom: 1px solid var(--border); }
+    table.sub-log-table { width: 100%; border-collapse: collapse; direction: ltr; text-align: left; font-family: monospace; font-size: 11px; }
+    table.sub-log-table th { background: #131c31; color: var(--accent); padding: 6px 8px; border-bottom: 1px solid var(--border); border-right: 1px solid #1e293b; white-space: nowrap; }
+    table.sub-log-table td { background: #090f1d; color: #e2e8f0; padding: 6px 8px; border-bottom: 1px solid #1e293b; border-right: 1px solid #1e293b; white-space: nowrap; }
+    .ecart-pool { font-family: monospace; font-size: 12px; color: #e2e8f0; }
+    .ecart-sep { color: var(--muted); margin: 0 3px; }
+    .min-gap-hl { background: rgba(250, 204, 21, 0.22); color: var(--gold); font-weight: 900; padding: 1px 4px; border-radius: 4px; border: 1px solid rgba(250, 204, 21, 0.55); }
+    .cumul-sub { color: var(--muted); font-size: 10px; margin-left: 4px; }
+    .sep { color: var(--accent); font-weight: 700; margin: 0 3px; }
+    .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
+    .msg.warn-alert { color: var(--gold); font-weight: 700; }
+    .sort-arrow { color: var(--gold); margin-left: 4px; font-weight: 900; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="box">
+      <div class="head">
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v4.2</span></h1>
+        <div class="table-inline-controls">
+          <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
+          <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
+          <span class="meta" id="cmpMeta">0 حصان | تاريخ اليوم: -</span>
+        </div>
+      </div>
 
-          let name = rest, jockey = "-", trainer = "-";
-          const cols = rest.split(/\s{2,}|\t+/).map(s => s.trim()).filter(Boolean);
-          if (cols.length >= 3) {
-            name = cleanVal(cols[0]);
-            jockey = cleanVal(cols[1]);
-            trainer = cleanVal(cols.slice(2).join(" "));
-          } else if (cols.length === 2) {
-            name = cleanVal(cols[0]);
-            jockey = cleanVal(cols[1]);
-          } else {
-            const jTail = rest.match(/^(.*?)\s+([A-ZÀ-ÿ]{1,4}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ]{1,4}\.)?)$/);
-            if (jTail && jTail[1].trim().length >= 2) {
-              name = cleanVal(jTail[1].trim());
-              jockey = cleanVal(jTail[2].trim());
-            }
-          }
-          if (name === "-" || /^\d+$/.test(name)) return;
-          const key = normKey(name);
-          if (key) list.push({ num, name, key, jockey, trainer });
+      <div class="cat-tabs" id="categoryTabs">
+        <button type="button" class="cat-tab active" data-cat="AP">AP جدول موحد</button>
+        <button type="button" class="cat-tab" data-cat="PS">PS جدول موحد</button>
+        <button type="button" class="cat-tab" data-cat="AB">AB جدول موحد</button>
+        <button type="button" class="cat-tab" data-cat="25AA%">25AA% جدول موحد</button>
+        <button type="button" class="cat-tab" data-cat="50AA%">50AA% جدول موحد</button>
+      </div>
+
+      <div class="top-grid">
+        <div class="panel-card">
+          <label class="card-label" for="todayDateInput">تاريخ اليوم (قبل المغادرة):</label>
+          <input id="todayDateInput" class="dist-input" type="text" placeholder="20/12/2026" />
+          <div class="btns">
+            <button type="button" id="setTodayNowBtn" class="btn">تحديث تاريخ اليوم</button>
+          </div>
+        </div>
+        <div class="panel-card">
+          <label class="card-label">عرض السجلات (للفئة النشطة):</label>
+          <div class="btns" style="margin-top:0;">
+            <button type="button" id="toggleAllLogsBtn" class="btn">إظهار/إخفاء كل السجلات</button>
+            <button type="button" id="sortPlaceBestBtn" class="btn warn">فرز بالأفضل (متوسط الفجوة)</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="msg" id="statusBar">جاري التحميل (v4.2)...</div>
+    </div>
+
+    <div class="box">
+      <div class="head">
+        <h2 id="addBoxTitle">1. إضافة السباقات والنسخة الاحتياطية — AP جدول موحد</h2>
+        <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
+      </div>
+
+      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا..."></textarea>
+
+      <div class="btns">
+        <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
+        <button type="button" id="appendKeepTextBtn" class="btn ok">إضافة مع الإبقاء</button>
+        <button type="button" id="previewParseBtn" class="btn">معاينة التفكيك</button>
+        <button type="button" id="clearTextOnlyBtn" class="btn warn">مسح النص فقط</button>
+        <button type="button" id="copyFullTableBtn" class="btn ok">نسخ السجل كاملاً</button>
+        <button type="button" id="sortAndPurgeDupesBtn" class="btn warn">فرز وحذف التكرار</button>
+        <button type="button" id="downloadBackupBtn" class="btn primary">تحميل نسخة الفئة (JSON)</button>
+        <button type="button" id="uploadBackupBtn" class="btn warn">استيراد JSON</button>
+        <button type="button" id="savePageNowBtn" class="btn primary">حفظ الآن</button>
+        <button type="button" id="clearTableBtn" class="btn danger">مسح بيانات الفئة</button>
+      </div>
+
+      <div id="parsePreviewBox" class="preview-box"></div>
+      <input type="file" id="backupFileInput" accept=".json,application/json,text/plain" style="display:none;" />
+
+      <label class="card-label" for="backupJsonBox" style="margin-top:10px;">مربع النسخ المباشر أو JSON:</label>
+      <textarea id="backupJsonBox" class="backup-box"></textarea>
+      <div class="btns">
+        <button type="button" id="restoreMergeJsonBtn" class="btn ok">دمج JSON مع الفئة</button>
+        <button type="button" id="restoreReplaceJsonBtn" class="btn warn">استبدال الفئة بـ JSON</button>
+        <button type="button" id="copyBackupJsonBtn" class="btn">نسخ JSON</button>
+      </div>
+    </div>
+
+    <div class="box participants-box-border" id="participantsCompareBox">
+      <div class="head">
+        <h2 id="compareBoxTitle">2. جدول مقارنة المشاركين قبل المغادرة — AP جدول موحد</h2>
+        <div class="table-inline-controls">
+          <button type="button" id="arrowClassifyBtn" class="arrow-sort-btn">➔</button>
+          <button type="button" id="refreshLineupBtn" class="btn primary">تحديث المقارنة</button>
+          <button type="button" id="copyLineupFullDataBtn" class="btn ok">نسخ المشاركين ببياناتهم</button>
+          <button type="button" id="copyLineupShortBtn" class="btn">نسخ مختصر</button>
+          <button type="button" id="clearLineupBtn" class="btn warn">مسح المشاركين</button>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <label class="card-label" for="todayLineupInput">الصق أسماء مشاركي اليوم (رقم + اسم الحصان + الفارس + المدرب):</label>
+        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="1  ABYAD EL GHABA     Z.MOURAD      L.NABIL&#10;2  SAFIR ESSAFA       M.ZOUHAIR     A.TIBARI"></textarea>
+      </div>
+
+      <div class="head" style="margin-bottom:6px;margin-top:8px;">
+        <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
+        <span class="meta">v4.2 — الفارس/% والمدرب/% مستقلان + متوسط الفجوة/عدد + AI Note</span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead id="lineupParticipantsHead"></thead>
+          <tbody id="lineupParticipantsBody">
+            <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="box unified-box-border" id="unifiedMainBox">
+      <div class="head">
+        <h2 id="unifiedBoxTitle">3. AP جدول موحد (قاعدة البيانات الكاملة)</h2>
+        <div class="table-inline-controls">
+          <button type="button" id="tableStarSortBtn" class="arrow-sort-btn">★ ➔</button>
+          <button type="button" id="tableClearStarBtn" class="btn warn">إلغاء ★</button>
+          <span class="meta" id="unifiedTableInfo">إجمالي الخيول: 0</span>
+        </div>
+      </div>
+
+      <div class="pager-bar">
+        <input type="text" id="unifiedSearchInput" class="search-box-inline" placeholder="بحث فوري في كل الخيول المغربية..." />
+        <div class="table-inline-controls">
+          <button type="button" id="pageFirstBtn" class="btn">الأولى</button>
+          <button type="button" id="pagePrevBtn" class="btn">السابق</button>
+          <span class="meta" id="pageIndicator">صفحة 1 / 1</span>
+          <button type="button" id="pageNextBtn" class="btn">التالي</button>
+          <button type="button" id="pageLastBtn" class="btn">الأخيرة</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead id="unifiedTableHead"></thead>
+          <tbody id="unifiedTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const CATEGORIES = [
+        { id: "AP",    slug: "ap",    title: "AP جدول موحد" },
+        { id: "PS",    slug: "ps",    title: "PS جدول موحد" },
+        { id: "AB",    slug: "ab",    title: "AB جدول موحد" },
+        { id: "25AA%", slug: "25aa",  title: "25AA% جدول موحد" },
+        { id: "50AA%", slug: "50aa",  title: "50AA% جدول موحد" }
+      ];
+      const PAGE_SIZE = 200;
+      const K_SEC_PER_LENGTH = 0.175;
+
+      let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
+      let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
+      let lineupReverseOrder = false;
+      let lineupSortField = "ai", lineupSortAsc = false;
+      let sortMode = "date", sortAsc = false;
+      let currentPage = 1, searchQuery = "";
+      let horseByIdMap = new Map(), horseByKeyMap = new Map();
+      let jockeyRankMap = new Map(), trainerRankMap = new Map();
+
+      const el = id => document.getElementById(id);
+      const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+      const getStorageKey = id => "galop_ma_unified_" + getCatMeta(id).slug + "_v2";
+      const getBackupStorageKey = id => "galop_ma_unified_" + getCatMeta(id).slug + "_v2_last_backup";
+      const getDbName = id => "GalopMA_" + getCatMeta(id).slug.toUpperCase() + "_DB_V2";
+
+      const cleanVal = v => {
+        if (v === undefined || v === null) return "-";
+        const s = String(v).replace(/\bNON[-\s]?PARTANT\b/gi, "").trim();
+        return (!s || /^(?:undefined|null|nan)$/i.test(s)) ? "-" : s;
+      };
+      const esc = s => String(s ?? "-").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const normKey = s => cleanVal(s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+
+      function personTokens(name) {
+        return cleanVal(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim().split(/\s+/).filter(Boolean);
+      }
+
+      function entrySig(e) {
+        return [
+          normKey(e?.date), normKey(e?.prix), normKey(e?.hippodrome),
+          normKey(e?.distance), normKey(e?.placePartants), normKey(e?.temps), normKey(e?.ecart)
+        ].join("|");
+      }
+
+      function copyTextFast(text, label) {
+        const val = String(text ?? "");
+        el("backupJsonBox").value = val;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val).catch(() => {});
+        setStatus(`تم نسخ ${label || "النص"}.`, false);
+      }
+
+      function getCurrentDate() {
+        const d = new Date();
+        return String(d.getDate()).padStart(2,"0") + "/" + String(d.getMonth()+1).padStart(2,"0") + "/" + d.getFullYear();
+      }
+      function getFileStamp() {
+        const d = new Date();
+        return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+      }
+      function setStatus(msg, isAlert) {
+        el("statusBar").textContent = msg;
+        el("statusBar").className = isAlert ? "msg warn-alert" : "msg";
+      }
+
+      function openIdb(catId) {
+        return new Promise((res, rej) => {
+          if (!("indexedDB" in window)) return rej(new Error("no-idb"));
+          const req = indexedDB.open(getDbName(catId), 1);
+          req.onupgradeneeded = e => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains("store")) db.createObjectStore("store");
+          };
+          req.onsuccess = e => res(e.target.result);
+          req.onerror = () => rej(req.error);
+        });
+      }
+      function saveIdb(catId, payload) {
+        openIdb(catId).then(db => {
+          const tx = db.transaction("store", "readwrite");
+          tx.objectStore("store").put(payload, "payload");
+        }).catch(() => {});
+      }
+      function loadIdb(catId) {
+        return new Promise(res => {
+          let done = false;
+          const finish = val => { if (!done) { done = true; res(val || null); } };
+          const timer = setTimeout(() => finish(null), 1200);
+          openIdb(catId)
+            .then(db => {
+              const tx = db.transaction("store", "readonly");
+              const req = tx.objectStore("store").get("payload");
+              req.onsuccess = () => { clearTimeout(timer); finish(req.result || null); };
+              req.onerror = () => { clearTimeout(timer); finish(null); };
+            })
+            .catch(() => { clearTimeout(timer); finish(null); });
+        });
+      }
+      function clearIdb(catId) {
+        openIdb(catId).then(db => db.transaction("store", "readwrite").objectStore("store").clear()).catch(() => {});
+      }
+
+      function safeParseJson(raw) {
+        if (!raw || typeof raw !== "string") return null;
+        try { return JSON.parse(raw); } catch (e) { return null; }
+      }
+
+      function readAllLocalCandidates(catId) {
+        const meta = getCatMeta(catId);
+        const keys = [
+          getStorageKey(catId),
+          getBackupStorageKey(catId),
+          "galop_ma_unified_" + meta.slug + "_v1",
+          "maroc_" + meta.slug + "_v2",
+          "maroc_" + meta.slug + "_v1"
+        ];
+        const list = [];
+        keys.forEach(k => {
+          try {
+            const obj = safeParseJson(localStorage.getItem(k));
+            if (obj && Array.isArray(obj.rows)) list.push(obj);
+          } catch (e) {}
         });
         return list;
       }
+
+      function parseDateToUtcMs(d) {
+        const m = cleanVal(d).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+        if (!m) return null;
+        let y = parseInt(m[3], 10); if (y < 100) y += 2000;
+        return Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+      }
+
+      function parseDateScore(d) {
+        const ms = parseDateToUtcMs(d);
+        if (ms === null) return -1;
+        const dt = new Date(ms);
+        return dt.getUTCFullYear() * 10000 + (dt.getUTCMonth() + 1) * 100 + dt.getUTCDate();
+      }
+
+      function computeDaysSinceLastRace(lastDateStr, refDateStr) {
+        const lastMs = parseDateToUtcMs(lastDateStr);
+        const refMs = parseDateToUtcMs(refDateStr || getCurrentDate());
+        if (lastMs === null || refMs === null) return { days: null, label: "-" };
+        const diffDays = Math.round((refMs - lastMs) / 86400000);
+        return { days: diffDays, label: diffDays < 0 ? `${diffDays}d` : `${diffDays} يوم` };
+      }
+
+      function parsePlacePartants(raw) {
+        const s = cleanVal(raw);
+        const m = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
+        if (!m) return { text: s, place: null, partants: null, losers: null };
+        const place = parseInt(m[1], 10), partants = parseInt(m[2], 10);
+        if (!(partants > 0 && place > 0 && place <= partants)) return { text: `${place}/${partants}`, place, partants, losers: null };
+        return { text: `${place}/${partants}`, place, partants, losers: partants - place };
+      }
+
+      function rebuildRankMaps() {
+        jockeyRankMap.clear();
+        trainerRankMap.clear();
+        const jStats = new Map();
+        const tStats = new Map();
+
+        rows.forEach(r => {
+          const horseTrainer = cleanVal(r?.trainer || r?.entraineur);
+          (Array.isArray(r.entries) ? r.entries : []).forEach(e => {
+            const pp = parsePlacePartants(e.placePartants);
+            const hasPct = (pp.place !== null && pp.partants !== null && pp.partants > 1);
+            const pct = hasPct ? ((pp.partants - pp.place) / (pp.partants - 1)) * 100 : null;
+
+            const jName = cleanVal(e.jockey);
+            const jKey = normKey(jName);
+            if (jKey && jName !== "-" && hasPct) {
+              const cur = jStats.get(jKey) || { name: jName, sumPct: 0, count: 0, tokens: personTokens(jName) };
+              cur.sumPct += pct;
+              cur.count += 1;
+              jStats.set(jKey, cur);
+            }
+
+            const tName = cleanVal(e.trainer || e.entraineur || horseTrainer);
+            const tKey = normKey(tName);
+            if (tKey && tName !== "-" && hasPct) {
+              const cur = tStats.get(tKey) || { name: tName, sumPct: 0, count: 0, tokens: personTokens(tName) };
+              cur.sumPct += pct;
+              cur.count += 1;
+              tStats.set(tKey, cur);
+            }
+          });
+        });
+
+        jStats.forEach((v, k) => jockeyRankMap.set(k, { name: v.name, pct: Math.round(v.sumPct / v.count), count: v.count, tokens: v.tokens }));
+        tStats.forEach((v, k) => trainerRankMap.set(k, { name: v.name, pct: Math.round(v.sumPct / v.count), count: v.count, tokens: v.tokens }));
+      }
+
+      function findPersonRank(map, name) {
+        const direct = map.get(normKey(name));
+        if (direct) return direct;
+        const targetTokens = personTokens(name);
+        if (!targetTokens.length) return null;
+        let best = null;
+        map.forEach(info => {
+          const t = info.tokens || [];
+          if (!t.length) return;
+          const allMatch = targetTokens.every(tok => t.includes(tok)) || t.every(tok => targetTokens.includes(tok));
+          const lastMatch = targetTokens[targetTokens.length - 1] === t[t.length - 1] && targetTokens[targetTokens.length - 1].length >= 3;
+          if (allMatch || lastMatch) {
+            if (!best || info.count > best.count) best = info;
+          }
+        });
+        return best;
+      }
+
+      function getJockeyDisplayLabel(jockeyName, overrideJockey) {
+        const latestName = cleanVal(jockeyName);
+        const dayName = cleanVal(overrideJockey);
+        const primaryName = (dayName !== "-" ? dayName : latestName);
+        if (primaryName === "-") return { text: "-", pct: -1, count: 0, name: "-" };
+        const dayInfo = dayName !== "-" ? findPersonRank(jockeyRankMap, dayName) : null;
+        if (dayInfo) return { text: `${dayName} /${dayInfo.pct}%`, pct: dayInfo.pct, count: dayInfo.count, name: dayName };
+        const latestInfo = latestName !== "-" ? findPersonRank(jockeyRankMap, latestName) : null;
+        if (latestInfo && dayName !== "-" && normKey(dayName) !== normKey(latestName)) {
+          return { text: `${dayName} (${latestInfo.pct}%)`, pct: latestInfo.pct, count: latestInfo.count, name: dayName };
+        }
+        if (latestInfo) return { text: `${latestName} /${latestInfo.pct}%`, pct: latestInfo.pct, count: latestInfo.count, name: latestName };
+        return { text: `${primaryName} / -`, pct: -1, count: 0, name: primaryName }; }  function getTrainerDisplayLabel(horse, latestEntry, overrideTrainer) { const dayName = cleanVal(overrideTrainer); const histName = cleanVal(latestEntry?.trainer \vert{}\vert{} latestEntry?.entraineur \vert{}\vert{} horse?.trainer \vert{}\vert{} horse?.entraineur); const primaryName = dayName !== "-" ? dayName : histName; if (primaryName === "-") return { text: "-", pct: -1, count: 0, name: "-" }; const info = findPersonRank(trainerRankMap, primaryName); if (info) return { text: `${primaryName} / ${info.pct}\%`, pct: info.pct, count: info.count, name: primaryName }; return { text: `${primaryName} / -`, pct: -1, count: 0, name: primaryName };
+      }
+
+      function tokenToLengths(token) {
+        const u = String(token || "").trim().toUpperCase();
+        if (!u || u === "-") return null;
+        if (/(LOIN|ARR|TBE|DIS|NP)/.test(u)) return { far: true, val: 0 };
+        if (/^(NEZ|TETE|TÊTE|CTE|CT)$/.test(u)) return { far: false, val: 0.05 };
+        if (/^(ENC|COURTE)$/.test(u)) return { far: false, val: 0.25 };
+        if (/^(LONGE|LONGUEUR|L)$/.test(u)) return { far: false, val: 1.0 };
+        const lMatch = u.match(/^(?:LONGE|LONGUEUR|L)\s+(\d+(?:[.,]\d+)?)$/);
+        if (lMatch) return { far: false, val: parseFloat(lMatch[1].replace(",", ".")) };
+        const fMatch = u.match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (fMatch) return { far: false, val: parseInt(fMatch[1], 10) / parseInt(fMatch[2], 10) };
+        const n = parseFloat(u.replace(",", "."));
+        return Number.isNaN(n) ? null : { far: false, val: n };
+      }
+
+      function computeRaceCumulativeGap(entry) {
+        const pp = parsePlacePartants(entry?.placePartants);
+        const place = pp.place;
+        if (place === 1) return { lengths: 0, label: "0L", isFar: false, isUnknown: false };
+        const raw = String(entry?.ecart ?? "").trim();
+        if (!raw || raw === "-") return { lengths: null, label: "-", isFar: false, isUnknown: true };
+        const parts = raw.toUpperCase().match(/(?:LOIN|ARR|TBE|DIS|NP|LONGE(?:\s+\d+(?:[.,]\d+)?)?|NEZ(?:\s+\d+\/\d+)?|ENC(?:\s+\d+\/\d+)?|CTE|CT|TETE|TÊTE|\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)/g) || [];
+        if (!parts.length) return { lengths: null, label: raw, isFar: false, isUnknown: true };
+        const stepsCount = (place && place >= 2) ? Math.min(parts.length, place - 1) : parts.length;
+        let sum = 0, hasFar = false, hasValid = false;
+        for (let i = 0; i < stepsCount; i++) {
+          const tok = tokenToLengths(parts[i]);
+          if (!tok) continue;
+          if (tok.far) { hasFar = true; continue; }
+          sum += tok.val;
+          hasValid = true;
+        }
+        if (hasFar && !hasValid) return { lengths: null, label: "LOIN", isFar: true, isUnknown: false };
+        if (!hasValid) return { lengths: null, label: raw, isFar: false, isUnknown: true };
+        const formatted = Number.isInteger(sum) ? `${sum}L` : `${sum.toFixed(2).replace(/\.?0+$/, "")}L`; return { lengths: sum, label: hasFar ? `${formatted}+` : formatted, isFar: hasFar, isUnknown: false };
+      }
+
+      function computeGapSummary(entries) {
+        const list = Array.isArray(entries) ? entries : [];
+        const raceCount = list.length;
+        if (!raceCount) return { totalNum: null, avgNum: null, raceCount: 0, totalLabel: "-", avgLabel: "-", hasFar: false, hasUnknown: false };
+        let sum = 0, measuredCount = 0, hasFar = false, hasUnknown = false;
+        list.forEach(e => {
+          const c = computeRaceCumulativeGap(e);
+          if (c.isFar) hasFar = true;
+          if (c.lengths !== null && isFinite(c.lengths)) {
+            sum += c.lengths;
+            measuredCount++;
+          } else if (!c.isFar) {
+            hasUnknown = true;
+          }
+        });
+        const totalLabel = measuredCount > 0
+          ? (Number.isInteger(sum) ? `${sum}L` : `${sum.toFixed(2).replace(/\.?0+$/, "")}L`) + (hasFar ? "+" : "") : (hasFar ? "LOIN" : "-"); if (measuredCount === 0) { return { totalNum: null, avgNum: null, raceCount, totalLabel, avgLabel: `${totalLabel} / ${raceCount}`, hasFar, hasUnknown }; } const avg = sum / raceCount; const avgFmt = Number.isInteger(avg) ? `${avg}L` : `${avg.toFixed(2).replace(/\.?0+$/, "")}L`;
+        const suffix = (hasFar ? "+" : "") + (hasUnknown ? "?" : "");
+        return {
+          totalNum: sum,
+          avgNum: avg,
+          raceCount,
+          totalLabel,
+          avgLabel: `${avgFmt}${suffix} / ${raceCount}`, hasFar, hasUnknown }; }  function parseTimeToSeconds(raw) { const s = cleanVal(raw); if (s === "-") return null; let m = s.match(/^(\d+)'(\d{1,2})"(\d{1,2})$/); if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3], 10) / (m[3].length === 1 ? 10 : 100); m = s.match(/^(\d+):(\d{1,2})[.,](\d{1,2})$/); if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + parseInt(m[3], 10) / (m[3].length === 1 ? 10 : 100); return null; }  function formatSecondsToTime(sec) { if (sec === null \vert{}\vert{} !isFinite(sec)) return "-"; const mins = Math.floor(sec / 60); const rem = sec - mins * 60; const whole = Math.floor(rem); const ss = String(whole).padStart(2, "0"); const cc = Math.round((rem - whole) * 100); return `${mins}'${ss}"${String(cc >= 100 ? 99 : cc).padStart(2, "0")}`;
+      }
+
+      function shortDist(raw) {
+        const s = cleanVal(raw).toLowerCase().replace(/m$/, "");
+        return s === "-" ? "-" : s;
+      }
+
+      function shortHip(raw) {
+        const s = cleanVal(raw).toLowerCase();
+        if (s === "-") return "-";
+        if (s.startsWith("cas")) return "casa";
+        if (s.startsWith("rab") || s === "rbt") return "rbt";
+        if (s.startsWith("mek")) return "mek";
+        if (s.startsWith("khe")) return "khe";
+        return s.slice(0, 4);
+      }
+
+      function computePrixTimeAvg(entries) {
+        const list = (Array.isArray(entries) ? entries : [])
+          .map(e => ({ e, prixNum: parseInt(cleanVal(e?.prix), 10) }))
+          .filter(x => !Number.isNaN(x.prixNum) && x.prixNum > 0);
+        if (!list.length) return { avgSec: null, topPrix: 0, html: "-", plain: "-" };
+        list.sort((a, b) => b.prixNum - a.prixNum);
+        const top = list.slice(0, Math.min(3, Math.max(1, Math.ceil(list.length / 2))));
+        const topPrix = top[0].prixNum;
+
+        const parts = top.map(({ e, prixNum }) => {
+          const sec = parseTimeToSeconds(e?.temps);
+          const cum = computeRaceCumulativeGap(e);
+          const adjSec = (sec !== null && !cum.isFar && cum.lengths !== null && isFinite(cum.lengths))
+            ? (sec - cum.lengths * K_SEC_PER_LENGTH)
+            : sec;
+          const tShort = adjSec !== null ? formatSecondsToTime(adjSec) : "-";
+          const dShort = shortDist(e?.distance);
+          const hShort = shortHip(e?.hippodrome);
+          return `${prixNum} mt(${tShort})/${dShort}/${hShort}`;
+        });
+
+        let sumAdj = 0, tCount = 0;
+        top.forEach(({ e }) => {
+          const sec = parseTimeToSeconds(e?.temps);
+          const cum = computeRaceCumulativeGap(e);
+          if (sec !== null) {
+            sumAdj += (!cum.isFar && cum.lengths !== null && isFinite(cum.lengths)) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec;
+            tCount++;
+          }
+        });
+        const avgSec = tCount ? (sumAdj / tCount) : null;
+        const plain = parts.join(" | ");
+        const html = `<span class="mt-chain">${parts.map(esc).join('<span class="mt-sep">\vert{}</span>')}</span>`; return { avgSec, topPrix, html, plain }; }  function computeAdvancedAiNote(entries, jockeyRank, trainerRank, daysSince, gapInfo) { const list = Array.isArray(entries) ? entries : []; if (!list.length) return { score: 0, label: "بلا سجل", cls: "ai-low", plain: "بلا سجل" }; const sorted = list.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)); const last = sorted[0] \vert{}\vert{} {}; const lastPP = parsePlacePartants(last.placePartants); const lastGap = computeRaceCumulativeGap(last); const maxPrix = list.reduce((m, e) => Math.max(m, parseInt(cleanVal(e?.prix), 10) \vert{}\vert{} 0), 0); const lastPrix = parseInt(cleanVal(last?.prix), 10) \vert{}\vert{} 0;  let pctSum = 0, pctCnt = 0, winCnt = 0, podiumCnt = 0; list.forEach(e => { const pp = parsePlacePartants(e.placePartants); if (pp.place !== null && pp.partants !== null && pp.partants > 1) { pctSum += ((pp.partants - pp.place) / (pp.partants - 1)) * 100; pctCnt++; if (pp.place === 1) winCnt++; if (pp.place <= 3) podiumCnt++; } }); const avgFinishPct = pctCnt ? pctSum / pctCnt : 40; const avgGapVal = (gapInfo && gapInfo.avgNum !== null && isFinite(gapInfo.avgNum)) ? gapInfo.avgNum : 12; const gapPenalty = Math.min(25, avgGapVal * 3.2); const jockeyBonus = (jockeyRank && jockeyRank.pct >= 0) ? ((jockeyRank.pct - 50) * 0.22) : 0; const trainerBonus = (trainerRank && trainerRank.pct >= 0) ? ((trainerRank.pct - 50) * 0.12) : 0; const freshnessBonus = (daysSince && daysSince.days !== null) ? (daysSince.days > 140 ? -10 : (daysSince.days <= 45 ? 6 : 2)) : 0; const expBonus = Math.min(8, (winCnt * 3) + (podiumCnt * 1.2)); const score = Math.max(5, Math.min(99, Math.round(45 + (avgFinishPct - 45) * 0.45 - gapPenalty + jockeyBonus + trainerBonus + freshnessBonus + expBonus)));  let tag = "متوسط", cls = "ai-mid"; if (score >= 72) { tag = "قوي جداً"; cls = "ai-top"; } else if (score < 56) { tag = "حذر"; cls = "ai-low"; }  const ppText = lastPP.text !== "-" ? lastPP.text : "-"; const proxText = (lastPP.place === 1) ? "فائز" : (lastGap.isFar ? "بعيد جداً" : (lastGap.lengths !== null && lastGap.lengths <= 2.5 ? "قريب جداً" : (lastGap.lengths !== null && lastGap.lengths <= 6 ? "متوسط القرب" : "بعيد"))); const levelText = (maxPrix > 0 && lastPrix > 0) ? (lastPrix >= maxPrix * 0.9 ? "مستوى عالٍ" : (lastPrix >= maxPrix * 0.65 ? "متوسط المستوى" : "أقل من القمة")) : "مستوى غير محدد"; const rivalText = (lastPP.partants && lastPP.partants >= 12) ? "منافسة كثيفة" : (lastPP.partants ? "منافسة محدودة" : "");  const summary = `${score}/100 ${tag} · آخر سباق ${ppText} (${proxText}، فجوة ${lastGap.label}، ${levelText}${rivalText ? "، " + rivalText : ""})`;
+        return { score, label: summary, cls, plain: summary };
+      }
+
+      function renderEcartsPool(entries) {
+        const list = Array.isArray(entries) ? entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)) : [];
+        if (!list.length) return "-";
+        const gaps = list.map(e => computeRaceCumulativeGap(e));
+        const numericGaps = gaps.filter(g => g.lengths !== null && isFinite(g.lengths)).map(g => g.lengths);
+        const minGap = numericGaps.length ? Math.min(...numericGaps) : null;
+
+        return `<span class="ecart-pool">${gaps.map(g => { const isMin = minGap !== null && g.lengths !== null && Math.abs(g.lengths - minGap) < 0.001; return isMin ? `<span class="min-gap-hl">${esc(g.label)}</span>` : esc(g.label); }).join('<span class="ecart-sep">/</span>')}</span>`; }  function parseRaceLine(line) { const s = cleanVal(line); if (s === "-") return null; const ppMatch = s.match(/\b(\d{1,2}\/\d{1,2})\b/); if (!ppMatch) return null; const beforePP = s.slice(0, ppMatch.index).trim(); const afterPP = s.slice(ppMatch.index + ppMatch[0].length).trim(); const dateMatch = afterPP.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/); const date = dateMatch ? dateMatch[1] : "-"; const restAfterDate = dateMatch ? afterPP.slice(dateMatch.index + dateMatch[0].length).trim() : afterPP; const prixMatch = restAfterDate.match(/\b(\d{3,6})\b/); const prix = prixMatch ? prixMatch[1] : "-"; const restAfterPrix = prixMatch ? restAfterDate.slice(prixMatch.index + prixMatch[0].length).trim() : restAfterDate; const hipMatch = restAfterPrix.match(/\b([A-Z]{2,5})\b/); const hippodrome = hipMatch ? hipMatch[1] : "-"; const restAfterHip = hipMatch ? restAfterPrix.slice(hipMatch.index + hipMatch[0].length).trim() : restAfterPrix; const distMatch = restAfterHip.match(/\b(\d{3,4}m)\b/i); const distance = distMatch ? distMatch[1] : "-"; const restAfterDist = distMatch ? restAfterHip.slice(distMatch.index + distMatch[0].length).trim() : restAfterHip; const timeMatch = restAfterDist.match(/(\d+'\d{2}"\d{2}\vert{}\d{1,2}:\d{2}[.,]\d{1,2})/); const temps = timeMatch ? timeMatch[1] : "-"; const ecart = timeMatch ? cleanVal(restAfterDist.slice(timeMatch.index + timeMatch[0].length).trim()) : cleanVal(restAfterDist); let cheval = beforePP, jockey = "-"; const jMatch = beforePP.match(/^(.*?)\s+([A-Z]{1,3}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-Z]{1,3}\.)?)$/); if (jMatch) { cheval = cleanVal(jMatch[1]); jockey = cleanVal(jMatch[2]); } return { cheval, jockey, trainer: "-", placePartants: ppMatch[1], date, prix, hippodrome, distance, temps, ecart: ecart \vert{}\vert{} "-" }; }  function parseInputLines(rawText) { return String(rawText \vert{}\vert{} "").split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(parseRaceLine).filter(e => e && e.cheval !== "-"); }  function getHorseStats(r, overrideJockey, overrideTrainer) { const entries = Array.isArray(r.entries) ? r.entries : []; const sorted = entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)); const latest = sorted[0] \vert{}\vert{} {}; const gapInfo = computeGapSummary(entries); const prixAvg = computePrixTimeAvg(entries); const jockeyRank = getJockeyDisplayLabel(latest.jockey, overrideJockey); const trainerRank = getTrainerDisplayLabel(r, latest, overrideTrainer); const daysSince = computeDaysSinceLastRace(latest.date, todayDateStr); const aiNote = computeAdvancedAiNote(entries, jockeyRank, trainerRank, daysSince, gapInfo); const date = cleanVal(latest.date); return { count: entries.length, latest, gapInfo, prixAvg, jockeyRank, trainerRank, daysSince, aiNote, date, dateScore: parseDateScore(date) }; }  function invalidateMaps() { horseByIdMap.clear(); horseByKeyMap.clear(); rows.forEach(r => { horseByIdMap.set(r.id, r); const k = normKey(r.name); if (k && !horseByKeyMap.has(k)) horseByKeyMap.set(k, r); }); rebuildRankMaps(); }  function parseLineup(rawText) { const list = []; const lines = String(rawText \vert{}\vert{} "").split(/\r?\n/).map(s => s.trim()).filter(Boolean); lines.forEach((line, idx) => { if (/^\d{1,2}$/.test(line)) return; let rest = line, num = idx + 1; const numMatch = line.match(/^\s*(\d{1,2})[\s\.\-\):]+(.+)$/); if (numMatch) { num = parseInt(numMatch[1], 10); rest = numMatch[2].trim(); } let name = rest, jockey = "-", trainer = "-"; const cols = rest.split(/\s{2,}\vert{}\t+/).map(s => s.trim()).filter(Boolean); if (cols.length >= 3) { name = cleanVal(cols[0]); jockey = cleanVal(cols[1]); trainer = cleanVal(cols.slice(2).join(" ")); } else if (cols.length === 2) { name = cleanVal(cols[0]); jockey = cleanVal(cols[1]); } else { const jTail = rest.match(/^(.*?)\s+([A-ZÀ-ÿ]{1,4}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ]{1,4}\.)?)$/); if (jTail && jTail[1].trim().length >= 2) { name = cleanVal(jTail[1].trim()); jockey = cleanVal(jTail[2].trim()); } } if (name === "-" \vert{}\vert{} /^\d+$/.test(name)) return; const key = normKey(name); if (key) list.push({ num, name, key, jockey, trainer }); }); return list; }  function mergeEntries(entries) { invalidateMaps(); let added = 0, updated = 0, skippedDupes = 0; entries.forEach((entry, i) => { const k = normKey(entry.cheval); if (!k) return; const sig = entrySig(entry); const existing = horseByKeyMap.get(k); if (!existing) { const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-", trainer: "-" }; rows.push(fresh); horseByKeyMap.set(k, fresh); added++; } else { existing.entries = Array.isArray(existing.entries) ? existing.entries : []; if (existing.entries.some(old => entrySig(old) === sig)) skippedDupes++; else { existing.entries.unshift(entry); updated++; } } }); invalidateMaps(); return { added, updated, skippedDupes }; }  function mergeRowsPayload(payloadRows) { if (!Array.isArray(payloadRows)) return; payloadRows.forEach((r, i) => { const name = cleanVal(r?.name); if (name === "-") return; const k = normKey(name); const entries = Array.isArray(r?.entries) ? r.entries : []; const trainer = cleanVal(r?.trainer \vert{}\vert{} r?.entraineur); let existing = horseByKeyMap.get(k); if (!existing) { existing = { id: r.id \vert{}\vert{} ("h_" + activeCat + "_" + i), name, entries: [], note: cleanVal(r?.note), trainer }; rows.push(existing); horseByKeyMap.set(k, existing); } else { if ((!existing.note \vert{}\vert{} existing.note === "-") && r?.note && cleanVal(r.note) !== "-") existing.note = cleanVal(r.note); if ((!existing.trainer \vert{}\vert{} existing.trainer === "-") && trainer !== "-") existing.trainer = trainer; } entries.forEach(e => { const sig = entrySig(e); if (!existing.entries.some(old => entrySig(old) === sig)) existing.entries.push(e); }); }); invalidateMaps(); }  function buildPayload() { return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, lineupSortField, lineupSortAsc, sortMode, sortAsc, rows, openLogIds, openParticipantLogIds }; }  function saveState(msg, isAlert) { const payload = buildPayload(); saveIdb(activeCat, payload); try { const serialized = JSON.stringify(payload); localStorage.setItem(getStorageKey(activeCat), serialized); if (rows.length > 0) localStorage.setItem(getBackupStorageKey(activeCat), serialized); } catch (e) {} el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) \vert{} تاريخ اليوم: ${todayDateStr || "-"}`;
+        el("saveStateMeta").textContent = `${rows.length} حصان \vert{} محفوظ`; if (msg) setStatus(msg, !!isAlert); }  function updateTitles() { const meta = getCatMeta(activeCat); el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v4.2</span>`;
+        el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
+        el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`; el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
+        document.querySelectorAll(".cat-tab").forEach(b => b.classList.toggle("active", b.dataset.cat === activeCat));
+        const arrow = lineupReverseOrder ? "←" : "➔";
+        el("arrowClassifyBtn").textContent = arrow;
+        el("tableStarSortBtn").textContent = "★ " + arrow;
+      }
+
+      async function loadCategory(catId) {
+        activeCat = catId; updateTitles();
+        currentPage = 1; searchQuery = ""; el("unifiedSearchInput").value = "";
+        rows = []; openLogIds = {}; openParticipantLogIds = {};
+        horseByIdMap.clear(); horseByKeyMap.clear();
+
+        const localCandidates = readAllLocalCandidates(catId);
+        localCandidates.forEach(c => mergeRowsPayload(c.rows));
+
+        const primaryLocal = localCandidates[0] || null;
+        lineupTextStr = (primaryLocal && primaryLocal.lineupText) ? primaryLocal.lineupText : "";
+        el("todayLineupInput").value = lineupTextStr;
+        todayLineupItems = parseLineup(lineupTextStr);
+        lineupReverseOrder = !!(primaryLocal && primaryLocal.lineupReverseOrder);
+        lineupSortField = (primaryLocal && primaryLocal.lineupSortField) || "ai";
+        lineupSortAsc = primaryLocal ? !!primaryLocal.lineupSortAsc : false;
+        sortMode = (primaryLocal && primaryLocal.sortMode) || "date";
+        sortAsc = !!(primaryLocal && primaryLocal.sortAsc);
+        todayDateStr = (primaryLocal && primaryLocal.todayDateStr) || getCurrentDate();
+        el("todayDateInput").value = todayDateStr;
+        el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr \vert{}\vert{} "-"}`; el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
+
+        renderAll();
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v4.2.`, false);
+
+        const idbObj = await loadIdb(catId);
+        if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
+          mergeRowsPayload(idbObj.rows);
+          if (!lineupTextStr && idbObj.lineupText) {
+            lineupTextStr = idbObj.lineupText;
+            el("todayLineupInput").value = lineupTextStr;
+            todayLineupItems = parseLineup(lineupTextStr);
+          }
+          el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr \vert{}\vert{} "-"}`; el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
+          renderAll();
+          setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v4.2.`, false);
+        }
+      }
+
+      function compareNullableNum(a, b, asc) {
+        const aOk = (a !== null && a !== undefined && isFinite(a));
+        const bOk = (b !== null && b !== undefined && isFinite(b));
+        if (!aOk && !bOk) return 0;
+        if (!aOk) return 1;
+        if (!bOk) return -1;
+        return (a - b) * (asc ? 1 : -1);
+      }
+
+      function renderHorseEntriesLog(r, span) {
+        const rawList = Array.isArray(r.entries) ? r.entries : [];
+        const maxPrix = rawList.reduce((m, e) => Math.max(m, parseInt(cleanVal(e?.prix), 10) || 0), 0);
+        const gaps = rawList.map(e => computeRaceCumulativeGap(e).lengths).filter(v => v !== null && isFinite(v));
+        const minGap = gaps.length ? Math.min(...gaps) : null;
+        const indexedList = rawList.map((e, realIdx) => ({ e, realIdx })).sort((a, b) => parseDateScore(b.e.date) - parseDateScore(a.e.date));
+        const fields = ["cheval", "jockey", "placePartants", "prix", "date", "distance", "temps", "ecart"];
+        const body = indexedList.map(({ e, realIdx }) => {
+          const pNum = parseInt(cleanVal(e?.prix), 10) || 0;
+          const isTopPrix = maxPrix > 0 && pNum === maxPrix;
+          const cum = computeRaceCumulativeGap(e);
+          const isMinGap = minGap !== null && cum.lengths !== null && Math.abs(cum.lengths - minGap) < 0.001;
+          const cells = fields.map(f => {
+            const val = cleanVal(e[f]);
+            const cumNote = f === "ecart" && cum.label !== "-" ? `<span class="cumul-sub ${isMinGap ? "min-gap-hl" : ""}">[تراكمي: ${esc(cum.label)}]</span>` : "";
+            const cls = f === "prix" && isTopPrix ? "prix-tag" : "";
+            return `<td><span class="editable-cell ${cls}" contenteditable="true" data-entry-edit="${r.id}|${realIdx}\vert{}${f}">${esc(val)}</span>${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
+          }).join("");
+          const fullLine = `${e.cheval}${e.jockey} ${e.placePartants}${e.date} ${e.prix}${e.distance} ${e.temps}${e.ecart === "-" ? "" : e.ecart}`.trim();
+          return `<tr class="${isTopPrix ? "top-prix-row" : ""}">${cells}<td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
+        }).join("");
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق \vert{} أعلى رقم: ${maxPrix || "-"})</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>place/partants</th><th>prix</th><th>date</th><th>distance</th><th>temps</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="9">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
+      }
+
+      function renderLineupHead() {
+        const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅";
+        el("lineupParticipantsHead").innerHTML = `<tr>
+          <th>#</th>
+          <th>cheval</th>
+          <th data-lineup-sort="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th>
+          <th data-lineup-sort="trank">المدرب / % <span class="sort-arrow">${arrow("trank")}</span></th>
+          <th data-lineup-sort="days">المدة <span class="sort-arrow">${arrow("days")}</span></th>
+          <th data-lineup-sort="avgGap">متوسط الفجوة / عدد <span class="sort-arrow">${arrow("avgGap")}</span></th>
+          <th>date</th>
+          <th>dist</th>
+          <th data-lineup-sort="prix">mt/dist/hip <span class="sort-arrow">${arrow("prix")}</span></th>
+          <th>ecarts</th>
+          <th data-lineup-sort="ai">AI Note <span class="sort-arrow">${arrow("ai")}</span></th>
+        </tr>`;
+      }
+
+      function renderLineup() {
+        renderLineupHead();
+        const tbody = el("lineupParticipantsBody");
+        const span = 11;
+        if (!todayLineupItems.length) {
+          tbody.innerHTML = `<tr><td colspan="${span}" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
+          el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
+        }
+        let matched = 0;
+        const items = todayLineupItems.map(it => {
+          const h = horseByKeyMap.get(it.key);
+          if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, trainer: it.trainer, st: getHorseStats(h, it.jockey, it.trainer) }; }
+          const jr = getJockeyDisplayLabel("-", it.jockey);
+          const tr = getTrainerDisplayLabel(null, null, it.trainer);
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, prixAvg: { avgSec: null, topPrix: 0, html: "-" }, jockeyRank: jr, trainerRank: tr, daysSince: { days: null, label: "-" }, aiNote: { score: 0, label: "بلا سجل", cls: "ai-low" }, gapInfo: { totalNum: null, avgNum: null, raceCount: 0, avgLabel: "-" }, dateScore: -1 } };
+        });
+        items.sort((a, b) => {
+          let d = 0;
+          if (lineupSortField === "ai") d = compareNullableNum(a.st.aiNote.score, b.st.aiNote.score, lineupSortAsc);
+          else if (lineupSortField === "days") d = compareNullableNum(a.st.daysSince.days, b.st.daysSince.days, lineupSortAsc);
+          else if (lineupSortField === "avgGap") d = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, lineupSortAsc);
+          else if (lineupSortField === "prix") d = compareNullableNum(a.st.prixAvg.topPrix, b.st.prixAvg.topPrix, !lineupSortAsc);
+          else if (lineupSortField === "jrank") d = compareNullableNum(a.st.jockeyRank.pct >= 0 ? a.st.jockeyRank.pct : null, b.st.jockeyRank.pct >= 0 ? b.st.jockeyRank.pct : null, lineupSortAsc);
+          else if (lineupSortField === "trank") d = compareNullableNum(a.st.trainerRank.pct >= 0 ? a.st.trainerRank.pct : null, b.st.trainerRank.pct >= 0 ? b.st.trainerRank.pct : null, lineupSortAsc);
+          if (d !== 0) return d;
+          const gapTie = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, !lineupReverseOrder);
+          return gapTie !== 0 ? gapTie : (a.num - b.num);
+        });
+        tbody.innerHTML = items.map(x => {
+          const jrCount = x.st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${x.st.jockeyRank.count})</span>` : "";
+          const trCount = x.st.trainerRank.count > 0 ? `<span class="jockey-samples">(${x.st.trainerRank.count})</span>` : "";
+          const aiHtml = `<span class="ai-pill ${x.st.aiNote.cls}">${esc(x.st.aiNote.label)}</span>`;
+          if (!x.horse) {
+            return `<tr class="star-row-highlight">
+              <td>#${x.num}</td>
+              <td><span class="gold-star">★</span>${esc(x.name)}</td>
+              <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jr
