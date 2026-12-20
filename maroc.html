@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v3.9)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v3.9.1)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -84,7 +84,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.9</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.9.1</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -117,7 +117,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v3.9)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v3.9.1)...</div>
     </div>
 
     <div class="box">
@@ -172,7 +172,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v3.9 — mt/dist/hip للأغلى + الفارس/% + ecarts + AI Note</span>
+        <span class="meta">v3.9.1 — mt/dist/hip للأغلى + الفارس/% + ecarts + AI Note</span>
       </div>
 
       <div class="table-wrap">
@@ -300,11 +300,19 @@
         }).catch(() => {});
       }
       function loadIdb(catId) {
-        return openIdb(catId).then(db => new Promise(res => {
-          const req = db.transaction("store", "readonly").objectStore("store").get("payload");
-          req.onsuccess = () => res(req.result || null);
-          req.onerror = () => res(null);
-        })).catch(() => null);
+        return new Promise(res => {
+          let done = false;
+          const finish = val => { if (!done) { done = true; res(val || null); } };
+          const timer = setTimeout(() => finish(null), 1200);
+          openIdb(catId)
+            .then(db => {
+              const tx = db.transaction("store", "readonly");
+              const req = tx.objectStore("store").get("payload");
+              req.onsuccess = () => { clearTimeout(timer); finish(req.result || null); };
+              req.onerror = () => { clearTimeout(timer); finish(null); };
+            })
+            .catch(() => { clearTimeout(timer); finish(null); });
+        });
       }
       function clearIdb(catId) {
         openIdb(catId).then(db => db.transaction("store", "readwrite").objectStore("store").clear()).catch(() => {});
@@ -713,7 +721,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.9</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.9.1</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -724,31 +732,51 @@
       }
 
       async function loadCategory(catId) {
-        activeCat = catId; updateTitles();
-        currentPage = 1; searchQuery = ""; el("unifiedSearchInput").value = "";
-        const idbObj = await loadIdb(catId);
+        activeCat = catId;
+        updateTitles();
+        currentPage = 1;
+        searchQuery = "";
+        el("unifiedSearchInput").value = "";
+
+        rows = [];
+        openLogIds = {};
+        openParticipantLogIds = {};
+        horseByIdMap.clear();
+        horseByKeyMap.clear();
+
         const localCandidates = readAllLocalCandidates(catId);
-        rows = []; openLogIds = {}; openParticipantLogIds = {};
-        horseByIdMap.clear(); horseByKeyMap.clear();
-        const sources = [];
-        if (idbObj && Array.isArray(idbObj.rows)) sources.push(idbObj);
-        localCandidates.forEach(c => sources.push(c));
-        sources.forEach(src => mergeRowsPayload(src.rows));
-        const primary = sources[0] || null;
-        lineupTextStr = (primary && primary.lineupText) ? primary.lineupText : "";
+        localCandidates.forEach(c => mergeRowsPayload(c.rows));
+
+        const primaryLocal = localCandidates[0] || null;
+        lineupTextStr = (primaryLocal && primaryLocal.lineupText) ? primaryLocal.lineupText : "";
         el("todayLineupInput").value = lineupTextStr;
         todayLineupItems = parseLineup(lineupTextStr);
-        lineupReverseOrder = !!(primary && primary.lineupReverseOrder);
-        lineupSortField = (primary && primary.lineupSortField) || "ai";
-        lineupSortAsc = primary ? !!primary.lineupSortAsc : false;
-        sortMode = (primary && primary.sortMode) || "date";
-        sortAsc = !!(primary && primary.sortAsc);
-        todayDateStr = (primary && primary.todayDateStr) || getCurrentDate();
+        lineupReverseOrder = !!(primaryLocal && primaryLocal.lineupReverseOrder);
+        lineupSortField = (primaryLocal && primaryLocal.lineupSortField) || "ai";
+        lineupSortAsc = primaryLocal ? !!primaryLocal.lineupSortAsc : false;
+        sortMode = (primaryLocal && primaryLocal.sortMode) || "date";
+        sortAsc = !!(primaryLocal && primaryLocal.sortAsc);
+        todayDateStr = (primaryLocal && primaryLocal.todayDateStr) || getCurrentDate();
         el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.9.`, false);
+
         renderAll();
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.9.1.`, false);
+
+        const idbObj = await loadIdb(catId);
+        if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
+          mergeRowsPayload(idbObj.rows);
+          if (!lineupTextStr && idbObj.lineupText) {
+            lineupTextStr = idbObj.lineupText;
+            el("todayLineupInput").value = lineupTextStr;
+            todayLineupItems = parseLineup(lineupTextStr);
+          }
+          el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
+          el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
+          renderAll();
+          setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v3.9.1.`, false);
+        }
       }
 
       function renderHorseEntriesLog(r, span) {
@@ -1033,4 +1061,34 @@
       });
       el("copyBackupJsonBtn").addEventListener("click", () => copyTextFast(JSON.stringify(buildPayload()), "JSON"));
       el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); saveState("تم الدمج بدون تكرار.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows;
+      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
+      el("copyFullTableBtn").addEventListener("click", () => {
+        const lines = [];
+        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
+        copyTextFast(lines.join("\n"), "السجل كاملاً");
+      });
+      el("copyLineupFullDataBtn").addEventListener("click", () => {
+        const t = todayLineupItems.map(it => {
+          const h = horseByKeyMap.get(it.key);
+          if (!h) return `#${it.num} | ${it.name} | ${getJockeyDisplayLabel("-", it.jockey).text} | بلا سجل`;
+          const st = getHorseStats(h, it.jockey);
+          const l = (h.entries && h.entries[0]) || {};
+          return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.prixAvg.plain} | ${l.date || "-"} | ${l.ecart || "-"} | ${st.aiNote.plain}`;
+        }).join("\n");
+        copyTextFast(t, "بيانات المشاركين");
+      });
+      el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
+      el("savePageNowBtn").addEventListener("click", () => saveState("تم الحفظ الآن.", false));
+      el("clearTableBtn").addEventListener("click", () => {
+        if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return;
+        rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll();
+      });
+      el("setTodayNowBtn").addEventListener("click", () => { todayDateStr = getCurrentDate(); el("todayDateInput").value = todayDateStr; saveState("تم تحديث التاريخ.", false); renderAll(); });
+      el("todayDateInput").addEventListener("change", () => { todayDateStr = el("todayDateInput").value.trim(); saveState("تم تحديث التاريخ.", false); renderAll(); });
+      el("toggleAllLogsBtn").addEventListener("click", () => { const anyOpen = rows.some(r=>openLogIds[r.id]); openLogIds = {}; if (!anyOpen) rows.forEach(r=>openLogIds[r.id]=true); renderUnified(); });
+
+      loadCategory("AP");
+    })();
+  </script>
+</body>
+</html>
