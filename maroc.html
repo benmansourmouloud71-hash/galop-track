@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v3.5)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v3.6)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -56,6 +56,7 @@
     table.data-table > tbody > tr > td { padding: 8px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid #334155; white-space: nowrap; background: #0d1527; }
     .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
     .jockey-rank-pill { color: var(--gold); font-weight: 800; }
+    .jockey-samples { color: var(--muted); font-size: 10px; margin-left: 3px; }
     .log-row td { background: #070c18; color: #cbd5e1; font-size: 11px; padding: 8px 10px; }
     .sub-log-box { border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; background: #090f1d; }
     .sub-log-title { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #111b30; color: var(--gold); font-weight: 700; font-size: 11px; border-bottom: 1px solid var(--border); }
@@ -75,7 +76,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.5</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.6</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -108,7 +109,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v3.5)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v3.6)...</div>
     </div>
 
     <div class="box">
@@ -163,7 +164,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v3.5 — خانات منفصلة: الرقم | اسم الحصان | الفارس و% — مع مراكز/مشاركين في السجل</span>
+        <span class="meta">v3.6 — خانات منفصلة: الرقم | اسم الحصان | الفارس ونسبته من سجلات الموحد</span>
       </div>
 
       <div class="table-wrap">
@@ -359,7 +360,7 @@
           (Array.isArray(r.entries) ? r.entries : []).forEach(e => {
             const jName = cleanVal(e.jockey);
             const jKey = normKey(jName);
-            if (!jKey) return;
+            if (!jKey || jName === "-") return;
             const pp = parsePlacePartants(e.placePartants);
             if (pp.place === null || pp.partants === null || pp.partants <= 1) return;
             const pct = ((pp.partants - pp.place) / (pp.partants - 1)) * 100;
@@ -376,10 +377,10 @@
 
       function getJockeyDisplayLabel(jockeyName, overrideJockey) {
         const name = cleanVal(overrideJockey && overrideJockey !== "-" ? overrideJockey : jockeyName);
-        if (name === "-") return { text: "-", pct: -1, name: "-" };
+        if (name === "-") return { text: "-", pct: -1, count: 0, name: "-" };
         const info = jockeyRankMap.get(normKey(name));
-        if (!info) return { text: name, pct: -1, name };
-        return { text: `${name} / ${info.pct}%`, pct: info.pct, name };
+        if (!info) return { text: `${name} / -`, pct: -1, count: 0, name };
+        return { text: `${name} / ${info.pct}%`, pct: info.pct, count: info.count, name };
       }
 
       function tokenToLengths(token) {
@@ -538,15 +539,33 @@
 
       function parseLineup(rawText) {
         const list = [];
-        String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean).forEach((line, idx) => {
-          const parts = line.split(/\s{2,}|\t/).map(s => s.trim()).filter(Boolean);
-          const left = parts[0] || line;
-          const jockey = parts[1] ? cleanVal(parts[1]) : "-";
-          const m = left.match(/^\s*(\d{1,2})\s+([A-Za-z\u0600-\u06ff].+)$/);
-          const num = m ? parseInt(m[1], 10) : (idx + 1);
-          const name = cleanVal(m ? m[2] : left);
+        const lines = String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        lines.forEach((line, idx) => {
+          if (/^\d{1,2}$/.test(line)) return;
+          let rest = line;
+          let num = idx + 1;
+          const numMatch = line.match(/^\s*(\d{1,2})[\s\.\-\):]+(.+)$/);
+          if (numMatch) {
+            num = parseInt(numMatch[1], 10);
+            rest = numMatch[2].trim();
+          }
+          let name = rest;
+          let jockey = "-";
+          const tabSplit = rest.split(/\s{2,}|\t+/).map(s => s.trim()).filter(Boolean);
+          if (tabSplit.length >= 2) {
+            name = tabSplit[0];
+            jockey = cleanVal(tabSplit.slice(1).join(" "));
+          } else {
+            const jTail = rest.match(/^(.*?)\s+([A-ZÀ-ÿ]{1,4}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ]{1,4}\.)?)$/);
+            if (jTail && jTail[1].trim().length >= 2) {
+              name = jTail[1].trim();
+              jockey = cleanVal(jTail[2].trim());
+            }
+          }
+          name = cleanVal(name);
+          if (name === "-" || /^\d+$/.test(name)) return;
           const key = normKey(name);
-          if (key && !/^\d+$/.test(name)) list.push({ num, name, key, jockey });
+          if (key) list.push({ num, name, key, jockey });
         });
         return list;
       }
@@ -613,7 +632,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.5</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.6</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -647,7 +666,7 @@
         el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.5.`, false);
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.6.`, false);
         renderAll();
       }
 
@@ -694,7 +713,8 @@
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, st: getHorseStats(h, it.jockey) }; }
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, jockeyRank: { text: "-", pct: -1 }, daysSince: { days: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
+          const jr = getJockeyDisplayLabel("-", it.jockey);
+          return { num: it.num, horse: null, name: it.name, jockeyRank: jr, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, jockeyRank: jr, daysSince: { days: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
         });
         items.sort((a, b) => {
           if (lineupSortField === "days") {
@@ -711,13 +731,21 @@
           return diff !== 0 ? diff : ((b.st.dateScore ?? -1) - (a.st.dateScore ?? -1));
         });
         tbody.innerHTML = items.map(x => {
-          if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="${span - 2}" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
+          const jrCount = x.st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${x.st.jockeyRank.count})</span>` : "";
+          if (!x.horse) {
+            return `<tr class="star-row-highlight">
+              <td>#${x.num}</td>
+              <td><span class="gold-star">★</span>${esc(x.name)}</td>
+              <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td>
+              <td colspan="${span - 3}" class="meta">غير موجود في ${esc(activeCat)}</td>
+            </tr>`;
+          }
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
           const dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)";
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
             <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td>
-            <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span></td>
+            <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td>
             <td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td>
             <td>${esc(l.date)}</td><td>${esc(l.distance)}</td>
             <td><strong style="color:var(--accent);">${esc(x.st.expAvg.label)}</strong></td>
@@ -773,11 +801,12 @@
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
           const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
+          const jrCount = st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${st.jockeyRank.count})</span>` : "";
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
             <td>${st.count} <span class="sep">|</span></td>
             <td><strong style="color:var(--gold);">${esc(st.totalCum.label)}</strong> <span class="sep">|</span></td>
             <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td>
-            <td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span> <span class="sep">|</span></td>
+            <td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span>${jrCount} <span class="sep">|</span></td>
             <td>${esc(st.daysSince.label)} <span class="sep">|</span></td>
             <td><strong style="color:var(--accent);">${esc(st.expAvg.label)}</strong> <span class="sep">|</span></td>
             <td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td>
@@ -925,7 +954,7 @@
         copyTextFast(lines.join("\n"), "السجل كاملاً");
       });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} | ${it.name} | ${getJockeyDisplayLabel("-", it.jockey).text}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
         copyTextFast(t, "بيانات المشاركين");
       });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
