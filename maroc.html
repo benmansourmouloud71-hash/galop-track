@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v3.7)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v3.8)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -46,6 +46,7 @@
     .search-box-inline { flex: 1; min-width: 190px; background: #0f172a; color: var(--text); border: 1px solid #334155; border-radius: 8px; padding: 6px 10px; font-family: monospace; font-size: 12px; direction: ltr; text-align: left; outline: none; }
     .gold-star { color: var(--gold); font-weight: 900; margin: 0 3px; }
     .star-row-highlight { background: rgba(250, 204, 21, 0.06) !important; }
+    .top-prix-row td { background: rgba(250, 204, 21, 0.08) !important; }
     .editable-note { display: inline-block; min-width: 56px; padding: 2px 6px; border-radius: 4px; outline: none; border: 1px dashed rgba(56, 189, 248, 0.45); background: #090f1d; }
     .editable-cell { min-width: 68px; outline: none; border-radius: 4px; padding: 2px 5px; border: 1px dashed rgba(148, 163, 184, 0.35); background: #0b1324; }
     .editable-cell:focus { border-color: var(--accent); background: #070e1c; }
@@ -57,6 +58,7 @@
     .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
     .jockey-rank-pill { color: var(--gold); font-weight: 800; }
     .jockey-samples { color: var(--muted); font-size: 10px; margin-left: 3px; }
+    .prix-tag { color: var(--gold); font-weight: 800; }
     .ai-pill { display: inline-block; padding: 2px 7px; border-radius: 6px; font-weight: 800; font-size: 11px; }
     .ai-top { background: rgba(52, 211, 153, 0.16); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.45); }
     .ai-mid { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.45); }
@@ -80,7 +82,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.7</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.8</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -113,7 +115,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v3.7)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v3.8)...</div>
     </div>
 
     <div class="box">
@@ -168,14 +170,14 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v3.7 — خانات منفصلة + مطابقة ذكية لنسبة الفارس + AI Note متطور في الأخير</span>
+        <span class="meta">v3.8 — أرقام السباق في السجل + متوسط توقيت الأغلى + AI Note</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead id="lineupParticipantsHead"></thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="9" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -247,12 +249,7 @@
       const normKey = s => cleanVal(s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
 
       function jockeyTokens(name) {
-        return cleanVal(name)
-          .toLowerCase()
-          .replace(/[^a-z0-9\u0600-\u06ff]+/g, " ")
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean);
+        return cleanVal(name).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, " ").trim().split(/\s+/).filter(Boolean);
       }
 
       function entrySig(e) {
@@ -384,12 +381,7 @@
           });
         });
         stats.forEach((v, k) => {
-          jockeyRankMap.set(k, {
-            name: v.name,
-            pct: Math.round(v.sumPct / v.count),
-            count: v.count,
-            tokens: v.tokens
-          });
+          jockeyRankMap.set(k, { name: v.name, pct: Math.round(v.sumPct / v.count), count: v.count, tokens: v.tokens });
         });
       }
 
@@ -416,19 +408,13 @@
         const dayName = cleanVal(overrideJockey);
         const primaryName = (dayName !== "-" ? dayName : latestName);
         if (primaryName === "-") return { text: "-", pct: -1, count: 0, name: "-" };
-
         const dayInfo = dayName !== "-" ? findJockeyRank(dayName) : null;
-        if (dayInfo) {
-          return { text: `${dayName} / ${dayInfo.pct}%`, pct: dayInfo.pct, count: dayInfo.count, name: dayName };
-        }
-
+        if (dayInfo) return { text: `${dayName} / ${dayInfo.pct}%`, pct: dayInfo.pct, count: dayInfo.count, name: dayName };
         const latestInfo = latestName !== "-" ? findJockeyRank(latestName) : null;
         if (latestInfo && dayName !== "-" && normKey(dayName) !== normKey(latestName)) {
           return { text: `${dayName} (${latestInfo.pct}%)`, pct: latestInfo.pct, count: latestInfo.count, name: dayName };
         }
-        if (latestInfo) {
-          return { text: `${latestName} / ${latestInfo.pct}%`, pct: latestInfo.pct, count: latestInfo.count, name: latestName };
-        }
+        if (latestInfo) return { text: `${latestName} / ${latestInfo.pct}%`, pct: latestInfo.pct, count: latestInfo.count, name: latestName };
         return { text: `${primaryName} / -`, pct: -1, count: 0, name: primaryName };
       }
 
@@ -501,14 +487,15 @@
         return `${mins}'${ss}"${String(cc >= 100 ? 99 : cc).padStart(2, "0")}`;
       }
 
-      function computeExpensiveRacesAvg(entries) {
+      function computePrixTimeAvg(entries) {
         const list = (Array.isArray(entries) ? entries : [])
           .map(e => ({ e, prixNum: parseInt(cleanVal(e?.prix), 10) }))
           .filter(x => !Number.isNaN(x.prixNum) && x.prixNum > 0);
-        if (!list.length) return { avgSec: Number.POSITIVE_INFINITY, avgCum: null, label: "-" };
+        if (!list.length) return { avgSec: Number.POSITIVE_INFINITY, topPrix: 0, label: "-", plain: "-" };
         list.sort((a, b) => b.prixNum - a.prixNum);
         const top = list.slice(0, Math.max(1, Math.ceil(list.length / 2)));
-        let sumAdj = 0, tCount = 0, sumCum = 0, cCount = 0, hasFar = false;
+        const topPrix = top[0].prixNum;
+        let sumAdj = 0, tCount = 0;
         top.forEach(({ e }) => {
           const sec = parseTimeToSeconds(e?.temps);
           const cum = computeRaceCumulativeGap(e);
@@ -516,20 +503,16 @@
             const adj = (!cum.isFar && cum.lengths !== null && isFinite(cum.lengths)) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec;
             sumAdj += adj; tCount++;
           }
-          if (cum.lengths !== null && isFinite(cum.lengths)) {
-            if (cum.isFar) hasFar = true; else { sumCum += cum.lengths; cCount++; }
-          }
         });
         const avgSec = tCount ? (sumAdj / tCount) : Number.POSITIVE_INFINITY;
-        const avgCum = cCount ? (sumCum / cCount) : (hasFar ? 99 : null);
-        const cumLabel = avgCum === null ? "-" : (hasFar && cCount === 0 ? "LOIN" : (Number.isInteger(avgCum) ? `${avgCum}L` : `${avgCum.toFixed(1)}L`));
-        return { avgSec, avgCum, label: `${formatSecondsToTime(avgSec)} / ${cumLabel}` };
+        const tStr = tCount ? formatSecondsToTime(avgSec) : "-";
+        const label = `${topPrix} · ${tStr}`;
+        return { avgSec, topPrix, label, plain: label };
       }
 
       function computeAdvancedAiNote(entries, jockeyRank, daysSince) {
         const list = Array.isArray(entries) ? entries : [];
         if (!list.length) return { score: 0, label: "بلا سجل", cls: "ai-low", plain: "بلا سجل" };
-
         let pctSum = 0, pctCnt = 0, winCnt = 0, podiumCnt = 0;
         list.forEach(e => {
           const pp = parsePlacePartants(e.placePartants);
@@ -544,20 +527,12 @@
         const cum = computeTotalCumul(list);
         const cumPenalty = (cum.val === Infinity) ? 15 : Math.min(25, (cum.val / Math.max(1, list.length)) * 3.5);
         const jockeyBonus = (jockeyRank && jockeyRank.pct >= 0) ? ((jockeyRank.pct - 50) * 0.25) : 0;
-        const freshnessBonus = (daysSince && daysSince.days !== null)
-          ? (daysSince.days > 140 ? -10 : (daysSince.days <= 45 ? 6 : 2))
-          : 0;
+        const freshnessBonus = (daysSince && daysSince.days !== null) ? (daysSince.days > 140 ? -10 : (daysSince.days <= 45 ? 6 : 2)) : 0;
         const expBonus = Math.min(8, (winCnt * 3) + (podiumCnt * 1.2));
-
-        const rawScore = 45 + (avgFinishPct - 45) * 0.45 - cumPenalty + jockeyBonus + freshnessBonus + expBonus;
-        const score = Math.max(5, Math.min(99, Math.round(rawScore)));
-
-        let tag = "متوسط";
-        let cls = "ai-mid";
+        const score = Math.max(5, Math.min(99, Math.round(45 + (avgFinishPct - 45) * 0.45 - cumPenalty + jockeyBonus + freshnessBonus + expBonus)));
+        let tag = "متوسط", cls = "ai-mid";
         if (score >= 72) { tag = "قوي جداً"; cls = "ai-top"; }
-        else if (score >= 56) { tag = "منافس"; cls = "ai-mid"; }
-        else { tag = "حذر"; cls = "ai-low"; }
-
+        else if (score < 56) { tag = "حذر"; cls = "ai-low"; }
         const text = `${score}/100 · ${tag}`;
         return { score, label: text, cls, plain: `${text} (فوز ${winCnt}/${list.length})` };
       }
@@ -605,12 +580,12 @@
         const sorted = entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
         const latest = sorted[0] || {};
         const totalCum = computeTotalCumul(entries);
-        const expAvg = computeExpensiveRacesAvg(entries);
+        const prixAvg = computePrixTimeAvg(entries);
         const jockeyRank = getJockeyDisplayLabel(latest.jockey, overrideJockey);
         const daysSince = computeDaysSinceLastRace(latest.date, todayDateStr);
         const aiNote = computeAdvancedAiNote(entries, jockeyRank, daysSince);
         const date = cleanVal(latest.date);
-        return { count: entries.length, latest, totalCum, expAvg, jockeyRank, daysSince, aiNote, date, dateScore: parseDateScore(date) };
+        return { count: entries.length, latest, totalCum, prixAvg, jockeyRank, daysSince, aiNote, date, dateScore: parseDateScore(date) };
       }
 
       function invalidateMaps() {
@@ -628,25 +603,15 @@
         const lines = String(rawText || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         lines.forEach((line, idx) => {
           if (/^\d{1,2}$/.test(line)) return;
-          let rest = line;
-          let num = idx + 1;
+          let rest = line, num = idx + 1;
           const numMatch = line.match(/^\s*(\d{1,2})[\s\.\-\):]+(.+)$/);
-          if (numMatch) {
-            num = parseInt(numMatch[1], 10);
-            rest = numMatch[2].trim();
-          }
-          let name = rest;
-          let jockey = "-";
+          if (numMatch) { num = parseInt(numMatch[1], 10); rest = numMatch[2].trim(); }
+          let name = rest, jockey = "-";
           const tabSplit = rest.split(/\s{2,}|\t+/).map(s => s.trim()).filter(Boolean);
-          if (tabSplit.length >= 2) {
-            name = tabSplit[0];
-            jockey = cleanVal(tabSplit.slice(1).join(" "));
-          } else {
+          if (tabSplit.length >= 2) { name = tabSplit[0]; jockey = cleanVal(tabSplit.slice(1).join(" ")); }
+          else {
             const jTail = rest.match(/^(.*?)\s+([A-ZÀ-ÿ]{1,4}\.[A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ]{1,4}\.)?)$/);
-            if (jTail && jTail[1].trim().length >= 2) {
-              name = jTail[1].trim();
-              jockey = cleanVal(jTail[2].trim());
-            }
+            if (jTail && jTail[1].trim().length >= 2) { name = jTail[1].trim(); jockey = cleanVal(jTail[2].trim()); }
           }
           name = cleanVal(name);
           if (name === "-" || /^\d+$/.test(name)) return;
@@ -718,7 +683,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.7</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.8</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -752,25 +717,29 @@
         el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.7.`, false);
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.8.`, false);
         renderAll();
       }
 
       function renderHorseEntriesLog(r, span) {
         const rawList = Array.isArray(r.entries) ? r.entries : [];
+        const maxPrix = rawList.reduce((m, e) => Math.max(m, parseInt(cleanVal(e?.prix), 10) || 0), 0);
         const indexedList = rawList.map((e, realIdx) => ({ e, realIdx })).sort((a, b) => parseDateScore(b.e.date) - parseDateScore(a.e.date));
-        const fields = ["cheval", "jockey", "placePartants", "date", "distance", "ecart"];
+        const fields = ["cheval", "jockey", "placePartants", "prix", "date", "distance", "temps", "ecart"];
         const body = indexedList.map(({ e, realIdx }) => {
+          const pNum = parseInt(cleanVal(e?.prix), 10) || 0;
+          const isTopPrix = maxPrix > 0 && pNum === maxPrix;
           const cum = computeRaceCumulativeGap(e);
           const cells = fields.map(f => {
             const val = cleanVal(e[f]);
             const cumNote = f === "ecart" && cum.label !== "-" ? `<span class="cumul-sub">[تراكمي: ${esc(cum.label)}]</span>` : "";
-            return `<td><span class="editable-cell" contenteditable="true" data-entry-edit="${r.id}|${realIdx}|${f}">${esc(val)}</span>${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
+            const cls = f === "prix" && isTopPrix ? "prix-tag" : "";
+            return `<td><span class="editable-cell ${cls}" contenteditable="true" data-entry-edit="${r.id}|${realIdx}|${f}">${esc(val)}</span>${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
           }).join("");
-          const fullLine = `${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.distance} ${e.ecart === "-" ? "" : e.ecart}`.trim();
-          return `<tr>${cells}<td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
+          const fullLine = `${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim();
+          return `<tr class="${isTopPrix ? "top-prix-row" : ""}">${cells}<td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
         }).join("");
-        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق)</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>place/partants</th><th>date</th><th>distance</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="7">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق | أعلى رقم: ${maxPrix || "-"})</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>place/partants</th><th>prix (رقم السباق)</th><th>date</th><th>distance</th><th>temps</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="9">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
       }
 
       function renderLineupHead() {
@@ -782,7 +751,7 @@
           <th data-lineup-sort="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
           <th>date</th>
           <th>distance</th>
-          <th data-lineup-sort="exp">متوسط السباقات الغالية <span class="sort-arrow">${arrow("exp")}</span></th>
+          <th data-lineup-sort="prix">متوسط توقيت الأغلى <span class="sort-arrow">${arrow("prix")}</span></th>
           <th>مجمع الفجوات التراكمية (ecarts)</th>
           <th data-lineup-sort="ai">AI Note <span class="sort-arrow">${arrow("ai")}</span></th>
         </tr>`;
@@ -801,22 +770,13 @@
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, st: getHorseStats(h, it.jockey) }; }
           const jr = getJockeyDisplayLabel("-", it.jockey);
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, jockeyRank: jr, daysSince: { days: null, label: "-" }, aiNote: { score: 0, label: "بلا سجل", cls: "ai-low" }, totalCum: { val: 999999 }, dateScore: -1 } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, prixAvg: { avgSec: Infinity, topPrix: 0, label: "-" }, jockeyRank: jr, daysSince: { days: null, label: "-" }, aiNote: { score: 0, label: "بلا سجل", cls: "ai-low" }, totalCum: { val: 999999 }, dateScore: -1 } };
         });
         items.sort((a, b) => {
-          if (lineupSortField === "ai") {
-            const diff = (a.st.aiNote.score - b.st.aiNote.score) * (lineupSortAsc ? 1 : -1);
-            if (diff !== 0) return diff;
-          } else if (lineupSortField === "days") {
-            const diff = ((a.st.daysSince.days ?? 999999) - (b.st.daysSince.days ?? 999999)) * (lineupSortAsc ? 1 : -1);
-            if (diff !== 0) return diff;
-          } else if (lineupSortField === "exp") {
-            const diff = (a.st.expAvg.avgSec - b.st.expAvg.avgSec) * (lineupSortAsc ? 1 : -1);
-            if (diff !== 0) return diff;
-          } else if (lineupSortField === "jrank") {
-            const diff = (a.st.jockeyRank.pct - b.st.jockeyRank.pct) * (lineupSortAsc ? 1 : -1);
-            if (diff !== 0) return diff;
-          }
+          if (lineupSortField === "ai") { const diff = (a.st.aiNote.score - b.st.aiNote.score) * (lineupSortAsc ? 1 : -1); if (diff !== 0) return diff; }
+          else if (lineupSortField === "days") { const diff = ((a.st.daysSince.days ?? 999999) - (b.st.daysSince.days ?? 999999)) * (lineupSortAsc ? 1 : -1); if (diff !== 0) return diff; }
+          else if (lineupSortField === "prix") { const diff = (b.st.prixAvg.topPrix - a.st.prixAvg.topPrix) * (lineupSortAsc ? -1 : 1); if (diff !== 0) return diff; }
+          else if (lineupSortField === "jrank") { const diff = (a.st.jockeyRank.pct - b.st.jockeyRank.pct) * (lineupSortAsc ? 1 : -1); if (diff !== 0) return diff; }
           const diff = lineupReverseOrder ? ((b.st.totalCum?.val ?? 999999) - (a.st.totalCum?.val ?? 999999)) : ((a.st.totalCum?.val ?? 999999) - (b.st.totalCum?.val ?? 999999));
           return diff !== 0 ? diff : ((b.st.dateScore ?? -1) - (a.st.dateScore ?? -1));
         });
@@ -840,7 +800,7 @@
             <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td>
             <td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td>
             <td>${esc(l.date)}</td><td>${esc(l.distance)}</td>
-            <td><strong style="color:var(--accent);">${esc(x.st.expAvg.label)}</strong></td>
+            <td><strong style="color:var(--accent);">${esc(x.st.prixAvg.label)}</strong></td>
             <td>${renderEcartsPool(x.horse.entries)}</td>
             <td>${aiHtml}</td>
           </tr>${isOpen ? renderHorseEntriesLog(x.horse, span) : ""}`;
@@ -856,7 +816,7 @@
           <th data-col="name">اسم الحصان <span class="sort-arrow">${arrow("name")}</span></th>
           <th data-col="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th>
           <th data-col="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
-          <th data-col="exp">متوسط الغالية <span class="sort-arrow">${arrow("exp")}</span></th>
+          <th data-col="prix">متوسط توقيت الأغلى <span class="sort-arrow">${arrow("prix")}</span></th>
           <th data-col="note" contenteditable="true">ملاحظة</th>
           <th data-col="date">مجمع الفجوات التراكمية (ecarts) <span class="sort-arrow">${arrow("date")}</span></th>
           <th data-col="ai">AI Note <span class="sort-arrow">${arrow("ai")}</span></th>
@@ -888,7 +848,7 @@
           if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * dir;
           if (sortMode === "jrank") return (a.st.jockeyRank.pct - b.st.jockeyRank.pct) * dir;
           if (sortMode === "days") return ((a.st.daysSince.days ?? 999999) - (b.st.daysSince.days ?? 999999)) * dir;
-          if (sortMode === "exp") return (a.st.expAvg.avgSec - b.st.expAvg.avgSec) * dir;
+          if (sortMode === "prix") return (b.st.prixAvg.topPrix - a.st.prixAvg.topPrix) * dir;
           if (sortMode === "note") return String(a.r.note).localeCompare(String(b.r.note)) * dir;
           return (a.st.dateScore - b.st.dateScore) * dir;
         });
@@ -903,7 +863,7 @@
             <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td>
             <td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span>${jrCount} <span class="sep">|</span></td>
             <td>${esc(st.daysSince.label)} <span class="sep">|</span></td>
-            <td><strong style="color:var(--accent);">${esc(st.expAvg.label)}</strong> <span class="sep">|</span></td>
+            <td><strong style="color:var(--accent);">${esc(st.prixAvg.label)}</strong> <span class="sep">|</span></td>
             <td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td>
             <td>${renderEcartsPool(r.entries)}</td>
             <td><span class="ai-pill ${st.aiNote.cls}">${esc(st.aiNote.label)}</span></td>
@@ -931,7 +891,7 @@
           const h = horseByIdMap.get(hBtn.dataset.copyHorseLog);
           if (!h) return;
           const sortedEntries = (h.entries || []).slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
-          const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.placePartants} ${x.date} ${x.distance} ${x.ecart === "-" ? "" : x.ecart}`.trim());
+          const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.placePartants} ${x.date} ${x.prix} ${x.distance} ${x.temps} ${x.ecart === "-" ? "" : x.ecart}`.trim());
           copyTextFast(lines.join("\n"), `سجل ${h.name}`);
         }
       });
@@ -964,7 +924,7 @@
       el("previewParseBtn").addEventListener("click", () => {
         const p = parseInputLines(el("pipeTextInput").value);
         el("parsePreviewBox").style.display = "block";
-        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.cheval} | ${x.jockey} | ${x.placePartants} | ${x.date} | ${x.distance} | ${x.ecart}`).join("\n") || "لا يوجد";
+        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.cheval} | ${x.jockey} | ${x.placePartants} | ${x.prix} | ${x.date} | ${x.distance} | ${x.temps} | ${x.ecart}`).join("\n") || "لا يوجد";
       });
 
       function syncLineup() { lineupTextStr = el("todayLineupInput").value; todayLineupItems = parseLineup(lineupTextStr); saveState(`تم تحديث المقارنة (${todayLineupItems.length} مشارك).`, false); renderAll(); }
@@ -977,7 +937,7 @@
         if (!sTh) return;
         const field = sTh.dataset.lineupSort;
         if (lineupSortField === field) lineupSortAsc = !lineupSortAsc;
-        else { lineupSortField = field; lineupSortAsc = (field === "days" || field === "exp"); }
+        else { lineupSortField = field; lineupSortAsc = (field === "days"); }
         updateTitles(); saveState(`تم فرز المشاركين (${field}).`, false); renderLineup();
       });
 
@@ -995,7 +955,7 @@
         const th = e.target.closest("th[data-col]");
         if (!th || document.activeElement === th) return;
         const mode = th.dataset.col;
-        sortAsc = (sortMode === mode) ? !sortAsc : (mode === "cum" || mode === "exp" || mode === "days");
+        sortAsc = (sortMode === mode) ? !sortAsc : (mode === "cum" || mode === "days");
         sortMode = mode; renderUnified();
       });
 
@@ -1046,7 +1006,7 @@
       el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
       el("copyFullTableBtn").addEventListener("click", () => {
         const lines = [];
-        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.distance} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
+        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.placePartants} ${e.date} ${e.prix} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
         copyTextFast(lines.join("\n"), "السجل كاملاً");
       });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
@@ -1055,7 +1015,7 @@
           if (!h) return `#${it.num} | ${it.name} | ${getJockeyDisplayLabel("-", it.jockey).text} | بلا سجل`;
           const st = getHorseStats(h, it.jockey);
           const l = (h.entries && h.entries[0]) || {};
-          return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"} | ${st.aiNote.plain}`;
+          return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.prixAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"} | ${st.aiNote.plain}`;
         }).join("\n");
         copyTextFast(t, "بيانات المشاركين");
       });
