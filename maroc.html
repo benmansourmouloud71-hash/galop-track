@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v3.3)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v3.4)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -77,7 +77,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.3</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.4</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -110,7 +110,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v3.3)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v3.4)...</div>
     </div>
 
     <div class="box">
@@ -160,12 +160,12 @@
 
       <div class="panel-card">
         <label class="card-label" for="todayLineupInput">الصق أسماء مشاركي اليوم (رقم + اسم الحصان + فارس اليوم اختياري):</label>
-        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="13 RIZKA    E.HASSAN&#14; DONKOUNA    M.MOHAMMED BEN"></textarea>
+        <textarea id="todayLineupInput" class="lineup-textarea" placeholder="13 RIZKA    E.HASSAN&#10;14 DONKOUNA    M.MOHAMMED BEN"></textarea>
       </div>
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v3.3 — بدون TV/AI — الفارس ونسبته بجانب الحصان + مراكز/مشاركين في السجل</span>
+        <span class="meta">v3.4 — بدون TV/AI — الفارس ونسبته بجانب الحصان + مراكز/مشاركين في السجل</span>
       </div>
 
       <div class="table-wrap">
@@ -579,7 +579,7 @@
           const sig = entrySig(entry);
           const existing = horseByKeyMap.get(k);
           if (!existing) {
-            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-", tvNote: "" };
+            const fresh = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: entry.cheval, entries: [entry], note: "-" };
             rows.push(fresh); horseByKeyMap.set(k, fresh); added++;
           } else {
             existing.entries = Array.isArray(existing.entries) ? existing.entries : [];
@@ -600,11 +600,10 @@
           const entries = Array.isArray(r?.entries) ? r.entries : [];
           let existing = horseByKeyMap.get(k);
           if (!existing) {
-            existing = { id: r.id || ("h_" + activeCat + "_" + i), name, entries: [], note: cleanVal(r?.note), tvNote: r?.tvNote ? String(r.tvNote) : "" };
+            existing = { id: r.id || ("h_" + activeCat + "_" + i), name, entries: [], note: cleanVal(r?.note) };
             rows.push(existing); horseByKeyMap.set(k, existing);
-          } else {
-            if ((!existing.note || existing.note === "-") && r?.note && cleanVal(r.note) !== "-") existing.note = cleanVal(r.note);
-            if (!existing.tvNote && r?.tvNote) existing.tvNote = String(r.tvNote);
+          } else if ((!existing.note || existing.note === "-") && r?.note && cleanVal(r.note) !== "-") {
+            existing.note = cleanVal(r.note);
           }
           entries.forEach(e => {
             const sig = entrySig(e);
@@ -633,7 +632,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.3</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.4</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -667,7 +666,7 @@
         el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.3.`, false);
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.4.`, false);
         renderAll();
       }
 
@@ -735,7 +734,7 @@
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
           const jClass = x.st.lastJockey.same ? "jockey-match-ok" : "jockey-match-diff";
           const dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)";
-          const inlineJockey = x.st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">(${esc(x.st.jockeyRank.text)})</span>` : "";
+          const inlineJockey = x.st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">/ ${esc(x.st.jockeyRank.text)}</span>` : "";
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
             <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button>${inlineJockey}<button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name + (x.st.jockeyRank.text !== '-' ? ' / ' + x.st.jockeyRank.text : ''))}">⧉</button></td>
@@ -795,7 +794,7 @@
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
           const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
-          const inlineJockey = st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">(${esc(st.jockeyRank.text)})</span>` : "";
+          const inlineJockey = st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">/ ${esc(st.jockeyRank.text)}</span>` : "";
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
             <td>${st.count} <span class="sep">|</span></td>
             <td><strong style="color:var(--gold);">${esc(st.totalCum.label)}</strong> <span class="sep">|</span></td>
@@ -948,7 +947,7 @@
         copyTextFast(lines.join("\n"), "السجل كاملاً");
       });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} (${st.jockeyRank.text}) | ${st.daysSince.label} | ${st.lastJockey.plain || "-"} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} / ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.lastJockey.plain || "-"} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
         copyTextFast(t, "بيانات المشاركين");
       });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
