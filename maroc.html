@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v3.4)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v3.5)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -55,7 +55,7 @@
     table.data-table > thead > tr > th { position: sticky; top: 0; z-index: 3; background: #172540; color: var(--accent); padding: 9px 10px; border-bottom: 2px solid var(--accent); border-right: 1px solid #334155; white-space: nowrap; cursor: pointer; user-select: none; min-width: 95px; height: 36px; }
     table.data-table > tbody > tr > td { padding: 8px 10px; border-bottom: 1px solid var(--border); border-right: 1px solid #334155; white-space: nowrap; background: #0d1527; }
     .horse-toggle-btn { background: transparent; border: none; color: var(--text); font-family: monospace; font-size: 12px; font-weight: 700; cursor: pointer; padding: 2px 4px; text-align: left; }
-    .horse-jockey-inline { color: var(--gold); font-weight: 700; margin-left: 6px; font-size: 11px; }
+    .jockey-rank-pill { color: var(--gold); font-weight: 800; }
     .log-row td { background: #070c18; color: #cbd5e1; font-size: 11px; padding: 8px 10px; }
     .sub-log-box { border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; background: #090f1d; }
     .sub-log-title { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #111b30; color: var(--gold); font-weight: 700; font-size: 11px; border-bottom: 1px solid var(--border); }
@@ -69,15 +69,13 @@
     .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
     .sort-arrow { color: var(--gold); margin-left: 4px; font-weight: 900; }
-    .jockey-match-ok { color: var(--ok); font-weight: 700; }
-    .jockey-match-diff { color: var(--gold); font-weight: 700; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.4</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v3.5</span></h1>
         <div class="table-inline-controls">
           <a href="#participantsCompareBox" class="btn ok">جدول المقارنة ↓</a>
           <a href="#unifiedMainBox" class="btn primary">الجدول الموحد ↓</a>
@@ -110,7 +108,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v3.4)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v3.5)...</div>
     </div>
 
     <div class="box">
@@ -165,7 +163,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v3.4 — بدون TV/AI — الفارس ونسبته بجانب الحصان + مراكز/مشاركين في السجل</span>
+        <span class="meta">v3.5 — خانات منفصلة: الرقم | اسم الحصان | الفارس و% — مع مراكز/مشاركين في السجل</span>
       </div>
 
       <div class="table-wrap">
@@ -478,22 +476,6 @@
         return { avgSec, avgCum, label: `${formatSecondsToTime(avgSec)} / ${cumLabel}` };
       }
 
-      function computeLastJockeyStatus(entries) {
-        const list = (Array.isArray(entries) ? entries : []).slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
-        const latest = list[0];
-        if (!latest) return { same: false, text: "-", plain: "-" };
-        const jName = cleanVal(latest.jockey);
-        const jKey = normKey(jName);
-        const pp = parsePlacePartants(latest.placePartants);
-        const sameCount = jKey ? list.filter(e => normKey(e.jockey) === jKey).length : 0;
-        const same = sameCount >= 2;
-        return {
-          same,
-          text: `${same ? "نفس الفارس" : "مختلف"} (${esc(pp.text)})`,
-          plain: `${same ? "نفس الفارس" : "مختلف"} (${pp.text}) - ${jName}`
-        };
-      }
-
       function renderEcartsPool(entries) {
         const list = Array.isArray(entries) ? entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)) : [];
         if (!list.length) return "-";
@@ -538,11 +520,10 @@
         const latest = sorted[0] || {};
         const totalCum = computeTotalCumul(entries);
         const expAvg = computeExpensiveRacesAvg(entries);
-        const lastJockey = computeLastJockeyStatus(entries);
         const jockeyRank = getJockeyDisplayLabel(latest.jockey, overrideJockey);
         const daysSince = computeDaysSinceLastRace(latest.date, todayDateStr);
         const date = cleanVal(latest.date);
-        return { count: entries.length, latest, totalCum, expAvg, lastJockey, jockeyRank, daysSince, date, dateScore: parseDateScore(date) };
+        return { count: entries.length, latest, totalCum, expAvg, jockeyRank, daysSince, date, dateScore: parseDateScore(date) };
       }
 
       function invalidateMaps() {
@@ -561,11 +542,11 @@
           const parts = line.split(/\s{2,}|\t/).map(s => s.trim()).filter(Boolean);
           const left = parts[0] || line;
           const jockey = parts[1] ? cleanVal(parts[1]) : "-";
-          const m = left.match(/^\s*(\d{1,2})\s+(.+)$/);
+          const m = left.match(/^\s*(\d{1,2})\s+([A-Za-z\u0600-\u06ff].+)$/);
           const num = m ? parseInt(m[1], 10) : (idx + 1);
           const name = cleanVal(m ? m[2] : left);
           const key = normKey(name);
-          if (key) list.push({ num, name, key, jockey });
+          if (key && !/^\d+$/.test(name)) list.push({ num, name, key, jockey });
         });
         return list;
       }
@@ -632,7 +613,7 @@
 
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.4</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v3.5</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -666,7 +647,7 @@
         el("todayDateInput").value = todayDateStr;
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.4.`, false);
+        setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v3.5.`, false);
         renderAll();
       }
 
@@ -691,8 +672,8 @@
         const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅";
         el("lineupParticipantsHead").innerHTML = `<tr>
           <th>#</th>
-          <th data-lineup-sort="jrank">cheval / الفارس (%) <span class="sort-arrow">${arrow("jrank")}</span></th>
-          <th>الفارس/الحصان الأخير</th>
+          <th>cheval</th>
+          <th data-lineup-sort="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th>
           <th data-lineup-sort="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
           <th>date</th>
           <th>distance</th>
@@ -713,7 +694,7 @@
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, st: getHorseStats(h, it.jockey) }; }
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, lastJockey: { same: false, text: "-" }, jockeyRank: { text: "-", pct: -1 }, daysSince: { days: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, jockeyRank: { text: "-", pct: -1 }, daysSince: { days: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
         });
         items.sort((a, b) => {
           if (lineupSortField === "days") {
@@ -732,13 +713,11 @@
         tbody.innerHTML = items.map(x => {
           if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="${span - 2}" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
-          const jClass = x.st.lastJockey.same ? "jockey-match-ok" : "jockey-match-diff";
           const dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)";
-          const inlineJockey = x.st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">/ ${esc(x.st.jockeyRank.text)}</span>` : "";
           return `<tr class="star-row-highlight">
             <td>#${x.num}</td>
-            <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button>${inlineJockey}<button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name + (x.st.jockeyRank.text !== '-' ? ' / ' + x.st.jockeyRank.text : ''))}">⧉</button></td>
-            <td><span class="${jClass}">${x.st.lastJockey.text}</span></td>
+            <td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td>
+            <td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span></td>
             <td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td>
             <td>${esc(l.date)}</td><td>${esc(l.distance)}</td>
             <td><strong style="color:var(--accent);">${esc(x.st.expAvg.label)}</strong></td>
@@ -753,9 +732,9 @@
         el("unifiedTableHead").innerHTML = `<tr>
           <th data-col="count">عدد السباقات <span class="sort-arrow">${arrow("count")}</span></th>
           <th data-col="cum">تجمع التراكم <span class="sort-arrow">${arrow("cum")}</span></th>
-          <th data-col="jrank">اسم الحصان / الفارس (%) <span class="sort-arrow">${arrow("jrank")}</span></th>
+          <th data-col="name">اسم الحصان <span class="sort-arrow">${arrow("name")}</span></th>
+          <th data-col="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th>
           <th data-col="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
-          <th data-col="jockey">الفارس/الأخير</th>
           <th data-col="exp">متوسط الغالية <span class="sort-arrow">${arrow("exp")}</span></th>
           <th data-col="note" contenteditable="true">ملاحظة</th>
           <th data-col="date">مجمع الفجوات التراكمية (ecarts) <span class="sort-arrow">${arrow("date")}</span></th>
@@ -794,13 +773,12 @@
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
           const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
-          const inlineJockey = st.jockeyRank.text !== "-" ? `<span class="horse-jockey-inline">/ ${esc(st.jockeyRank.text)}</span>` : "";
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
             <td>${st.count} <span class="sep">|</span></td>
             <td><strong style="color:var(--gold);">${esc(st.totalCum.label)}</strong> <span class="sep">|</span></td>
-            <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button>${inlineJockey}<button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name + (st.jockeyRank.text !== '-' ? ' / ' + st.jockeyRank.text : ''))}">⧉</button> <span class="sep">|</span></td>
+            <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td>
+            <td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span> <span class="sep">|</span></td>
             <td>${esc(st.daysSince.label)} <span class="sep">|</span></td>
-            <td><span class="${st.lastJockey.same ? "jockey-match-ok" : "jockey-match-diff"}">${st.lastJockey.text}</span> <span class="sep">|</span></td>
             <td><strong style="color:var(--accent);">${esc(st.expAvg.label)}</strong> <span class="sep">|</span></td>
             <td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td>
             <td>${renderEcartsPool(r.entries)}</td>
@@ -947,7 +925,7 @@
         copyTextFast(lines.join("\n"), "السجل كاملاً");
       });
       el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} / ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.lastJockey.plain || "-"} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h, it.jockey); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.daysSince.label} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
         copyTextFast(t, "بيانات المشاركين");
       });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
