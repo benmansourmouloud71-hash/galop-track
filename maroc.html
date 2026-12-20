@@ -179,7 +179,7 @@
         <table class="data-table">
           <thead id="lineupParticipantsHead"></thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="10" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -963,4 +963,29 @@
         rd.readAsText(f, "utf-8");
       });
       el("copyBackupJsonBtn").addEventListener("click", () => copyTextFast(JSON.stringify(buildPayload()), "JSON"));
-      el("restoreMergeJsonBtn").addEvent
+      el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); saveState("تم الدمج بدون تكرار.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
+      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
+      el("copyFullTableBtn").addEventListener("click", () => {
+        const lines = [];
+        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.date} ${e.distance} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
+        copyTextFast(lines.join("\n"), "السجل كاملاً");
+      });
+      el("copyLineupFullDataBtn").addEventListener("click", () => {
+        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} | TV:${h.tvNote || "-"} | ${st.daysSince.label} | ${st.lastJockey.plain || "-"} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.ecart || "-"}`; }).join("\n");
+        copyTextFast(t, "بيانات المشاركين");
+      });
+      el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
+      el("savePageNowBtn").addEventListener("click", () => saveState("تم الحفظ الآن.", false));
+      el("clearTableBtn").addEventListener("click", () => {
+        if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return;
+        rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll();
+      });
+      el("setTodayNowBtn").addEventListener("click", () => { todayDateStr = getCurrentDate(); el("todayDateInput").value = todayDateStr; saveState("تم تحديث التاريخ.", false); renderAll(); });
+      el("todayDateInput").addEventListener("change", () => { todayDateStr = el("todayDateInput").value.trim(); saveState("تم تحديث التاريخ.", false); renderAll(); });
+      el("toggleAllLogsBtn").addEventListener("click", () => { const anyOpen = rows.some(r=>openLogIds[r.id]); openLogIds = {}; if (!anyOpen) rows.forEach(r=>openLogIds[r.id]=true); renderUnified(); });
+
+      loadCategory("AP");
+    })();
+  </script>
+</body>
+</html>
