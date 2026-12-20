@@ -172,14 +172,14 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">انقر على خانة أي مسافة/مضمار لفرز المشاركين (متوسط التوقيت المعدّل + متوسط الفجوة)</span>
+        <span class="meta">تم حذف المضمار/المتوسطات/السعر/المركز/الوقت — مع المدة بالأيام والسباقات الغالية والفارس الأخير</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead id="lineupParticipantsHead"></thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="16" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -226,17 +226,15 @@
       ];
       const PAGE_SIZE = 200;
       const K_SEC_PER_LENGTH = 0.175;
-      const PRIORITY_DIST_KEYS = ["1900/CASA", "1750/CASA"];
       const TV_PRESETS = ["انطلاقة مبكرة", "إعاقة", "تأخر بوابة", "إنهاء قوي", "عذر"];
 
       let activeCat = "AP", rows = [], openLogIds = {}, openParticipantLogIds = {};
       let todayDateStr = "", lineupTextStr = "", todayLineupItems = [];
-      let lineupReverseOrder = false, losersSortAsc = false;
-      let lineupSortField = "losers", lineupSortAsc = false;
-      let sortMode = "date", sortDistKey = null, sortAsc = false;
+      let lineupReverseOrder = false;
+      let lineupSortField = "days", lineupSortAsc = true;
+      let sortMode = "date", sortAsc = false;
       let currentPage = 1, searchQuery = "";
       let horseByIdMap = new Map(), horseByKeyMap = new Map();
-      let allDistKeys = [];
 
       const el = id => document.getElementById(id);
       const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
@@ -336,9 +334,7 @@
         const m = cleanVal(d).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
         if (!m) return null;
         let y = parseInt(m[3], 10); if (y < 100) y += 2000;
-        const mo = parseInt(m[2], 10) - 1;
-        const day = parseInt(m[1], 10);
-        return Date.UTC(y, mo, day);
+        return Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10));
       }
 
       function parseDateScore(d) {
@@ -353,8 +349,7 @@
         const refMs = parseDateToUtcMs(refDateStr || getCurrentDate());
         if (lastMs === null || refMs === null) return { days: null, label: "-" };
         const diffDays = Math.round((refMs - lastMs) / 86400000);
-        if (diffDays < 0) return { days: diffDays, label: `${diffDays}d` };
-        return { days: diffDays, label: `${diffDays} يوم` };
+        return { days: diffDays, label: diffDays < 0 ? `${diffDays}d` : `${diffDays} يوم` };
       }
 
       function parsePlacePartants(raw) {
@@ -362,23 +357,8 @@
         const m = s.match(/(\d{1,2})\s*\/\s*(\d{1,2})/);
         if (!m) return { text: s, place: null, partants: null, losers: null };
         const place = parseInt(m[1], 10), partants = parseInt(m[2], 10);
-        if (!(partants > 0 && place > 0 && place <= partants)) {
-          return { text: `${place}/${partants}`, place, partants, losers: null };
-        }
+        if (!(partants > 0 && place > 0 && place <= partants)) return { text: `${place}/${partants}`, place, partants, losers: null };
         return { text: `${place}/${partants}`, place, partants, losers: partants - place };
-      }
-
-      function computeAvgLosers(entries) {
-        const list = Array.isArray(entries) ? entries : [];
-        let sumLosers = 0, count = 0;
-        list.forEach(e => {
-          const pp = parsePlacePartants(e?.placePartants);
-          if (pp.losers !== null && isFinite(pp.losers)) { sumLosers += pp.losers; count += 1; }
-        });
-        if (!count) return { avg: null, label: "-" };
-        const avg = sumLosers / count;
-        const avgLabel = Number.isInteger(avg) ? String(avg) : avg.toFixed(1).replace(/\.0$/, "");
-        return { avg, label: `${avgLabel} (${sumLosers}÷${count})` };
       }
 
       function tokenToLengths(token) {
@@ -422,8 +402,7 @@
           const c = computeRaceCumulativeGap(e);
           if (c.lengths !== null && isFinite(c.lengths)) {
             hasAny = true;
-            if (c.isFar) hasFar = true;
-            else sum += c.lengths;
+            if (c.isFar) hasFar = true; else sum += c.lengths;
           }
         });
         if (!hasAny) return { val: Number.POSITIVE_INFINITY, label: "-" };
@@ -451,30 +430,13 @@
         return `${mins}'${ss}"${String(cc >= 100 ? 99 : cc).padStart(2, "0")}`;
       }
 
-      function computeAvgAdjTime(entries) {
-        const list = Array.isArray(entries) ? entries : [];
-        let sumAdj = 0, count = 0;
-        list.forEach(e => {
-          const sec = parseTimeToSeconds(e?.temps);
-          const cum = computeRaceCumulativeGap(e);
-          if (sec === null || cum.lengths === null || !isFinite(cum.lengths) || cum.isFar) return;
-          const adj = sec - (cum.lengths * K_SEC_PER_LENGTH);
-          if (adj > 0 && isFinite(adj)) { sumAdj += adj; count += 1; }
-        });
-        if (!count) return { avgSec: Number.POSITIVE_INFINITY, label: "-" };
-        const avgSec = sumAdj / count;
-        return { avgSec, label: `${formatSecondsToTime(avgSec)} (${count})` };
-      }
-
-      // متوسط السباقات الغالية (الأعلى سعراً prix)
       function computeExpensiveRacesAvg(entries) {
         const list = (Array.isArray(entries) ? entries : [])
           .map(e => ({ e, prixNum: parseInt(cleanVal(e?.prix), 10) }))
           .filter(x => !Number.isNaN(x.prixNum) && x.prixNum > 0);
         if (!list.length) return { avgSec: Number.POSITIVE_INFINITY, avgCum: null, label: "-" };
         list.sort((a, b) => b.prixNum - a.prixNum);
-        const topCount = Math.max(1, Math.ceil(list.length / 2));
-        const top = list.slice(0, topCount);
+        const top = list.slice(0, Math.max(1, Math.ceil(list.length / 2)));
         let sumAdj = 0, tCount = 0, sumCum = 0, cCount = 0, hasFar = false;
         top.forEach(({ e }) => {
           const sec = parseTimeToSeconds(e?.temps);
@@ -484,8 +446,7 @@
             sumAdj += adj; tCount++;
           }
           if (cum.lengths !== null && isFinite(cum.lengths)) {
-            if (cum.isFar) hasFar = true;
-            else { sumCum += cum.lengths; cCount++; }
+            if (cum.isFar) hasFar = true; else { sumCum += cum.lengths; cCount++; }
           }
         });
         const avgSec = tCount ? (sumAdj / tCount) : Number.POSITIVE_INFINITY;
@@ -494,11 +455,10 @@
         return { avgSec, avgCum, label: `${formatSecondsToTime(avgSec)} / ${cumLabel}` };
       }
 
-      // الفارس/الحصان في السباق الأخير (هل هو نفس الفارس مع المركز)
       function computeLastJockeyStatus(entries) {
         const list = (Array.isArray(entries) ? entries : []).slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
         const latest = list[0];
-        if (!latest) return { same: false, text: "-" };
+        if (!latest) return { same: false, text: "-", plain: "-" };
         const jName = cleanVal(latest.jockey);
         const jKey = normKey(jName);
         const pp = parsePlacePartants(latest.placePartants);
@@ -509,73 +469,6 @@
           text: `${same ? "نفس الفارس" : "مختلف"} (${esc(pp.text)})`,
           plain: `${same ? "نفس الفارس" : "مختلف"} (${pp.text}) - ${jName}`
         };
-      }
-
-      function getDistHipKey(e) {
-        const dist = cleanVal(e?.distance).replace(/m$/i, "").toUpperCase();
-        const hip = cleanVal(e?.hippodrome).toUpperCase();
-        if (dist === "-" || hip === "-") return null;
-        return `${dist}/${hip}`;
-      }
-
-      function rebuildAllDistKeys() {
-        const counts = new Map();
-        rows.forEach(r => {
-          (r.entries || []).forEach(e => {
-            const k = getDistHipKey(e);
-            if (!k) return;
-            counts.set(k, (counts.get(k) || 0) + 1);
-          });
-        });
-        allDistKeys = Array.from(counts.keys()).sort((a, b) => {
-          const ia = PRIORITY_DIST_KEYS.indexOf(a), ib = PRIORITY_DIST_KEYS.indexOf(b);
-          if (ia !== -1 && ib !== -1) return ia - ib;
-          if (ia !== -1) return -1;
-          if (ib !== -1) return 1;
-          return (counts.get(b) - counts.get(a)) || a.localeCompare(b);
-        }).slice(0, 10);
-      }
-
-      function computeDistStatsMap(entries) {
-        const groups = new Map();
-        (Array.isArray(entries) ? entries : []).forEach(e => {
-          const key = getDistHipKey(e);
-          const sec = parseTimeToSeconds(e?.temps);
-          if (!key || sec === null) return;
-          const cum = computeRaceCumulativeGap(e);
-          const adjSec = (!cum.isFar && cum.lengths !== null && isFinite(cum.lengths)) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec;
-          if (!groups.has(key)) groups.set(key, { key, sumAdj: 0, count: 0, cumSum: 0, cumCount: 0, hasFar: false });
-          const g = groups.get(key);
-          g.sumAdj += adjSec; g.count++;
-          if (cum.lengths !== null && isFinite(cum.lengths)) {
-            if (cum.isFar) g.hasFar = true; else { g.cumSum += cum.lengths; g.cumCount++; }
-          }
-        });
-        const map = new Map();
-        groups.forEach((g, key) => {
-          const avgAdjSec = g.sumAdj / g.count;
-          const avgCum = g.cumCount > 0 ? (g.cumSum / g.cumCount) : (g.hasFar ? 99 : null);
-          const avgCumLabel = avgCum === null ? "-" : (g.hasFar && g.cumCount === 0 ? "LOIN" : (Number.isInteger(avgCum) ? `${avgCum}L` : `${avgCum.toFixed(2).replace(/\.?0+$/, "")}L`));
-          map.set(key, { key, avgAdjSec, avgCum, avgCumLabel, count: g.count });
-        });
-        return map;
-      }
-
-      function renderDistCell(distMap, key) {
-        const x = distMap.get(key);
-        if (!x) return "-";
-        const cumColor = (x.avgCum !== null && x.avgCum < 10) ? "#facc15" : "#94a3b8";
-        return `<span style="color:#34d399;font-weight:700;">${esc(formatSecondsToTime(x.avgAdjSec))}</span> / <span style="color:${cumColor};font-weight:700;">${esc(x.avgCumLabel)}</span>`;
-      }
-
-      function compareByDistKey(aMap, bMap, key, asc) {
-        const a = aMap.get(key), b = bMap.get(key);
-        if (!a && !b) return 0;
-        if (a && !b) return -1;
-        if (!a && b) return 1;
-        const dir = asc ? 1 : -1;
-        if (a.avgAdjSec !== b.avgAdjSec) return (a.avgAdjSec - b.avgAdjSec) * dir;
-        return ((a.avgCum ?? 999) - (b.avgCum ?? 999)) * dir;
       }
 
       function renderEcartsPool(entries) {
@@ -594,10 +487,6 @@
         const latestCum = computeRaceCumulativeGap(latest);
         if (entries.length >= 4) pros.push(`خبرة (${entries.length})`);
         else if (entries.length <= 1) cons.push("سجل قليل");
-        if (st.avgLosers?.avg !== null) {
-          if (st.avgLosers.avg >= 6) pros.push(`خاسرين (${st.avgLosers.avg.toFixed(1)})`);
-          else if (st.avgLosers.avg <= 2.5) cons.push(`خاسرين (${st.avgLosers.avg.toFixed(1)})`);
-        }
         if (latestPP.place === 1) pros.push("أول الأخير");
         if (latestCum.isFar) cons.push("LOIN الأخير");
         else if (latestCum.lengths !== null && latestCum.lengths <= 1.5) pros.push(`قريب (${latestCum.label})`);
@@ -655,15 +544,12 @@
         const entries = Array.isArray(r.entries) ? r.entries : [];
         const sorted = entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
         const latest = sorted[0] || {};
-        const avgLosers = computeAvgLosers(entries);
         const totalCum = computeTotalCumul(entries);
-        const avgAdj = computeAvgAdjTime(entries);
         const expAvg = computeExpensiveRacesAvg(entries);
         const lastJockey = computeLastJockeyStatus(entries);
         const daysSince = computeDaysSinceLastRace(latest.date, todayDateStr);
-        const distMap = computeDistStatsMap(entries);
         const date = cleanVal(latest.date);
-        return { count: entries.length, latest, avgLosers, totalCum, avgAdj, expAvg, lastJockey, daysSince, distMap, date, dateScore: parseDateScore(date) };
+        return { count: entries.length, latest, totalCum, expAvg, lastJockey, daysSince, date, dateScore: parseDateScore(date) };
       }
 
       function invalidateMaps() {
@@ -673,7 +559,6 @@
           const k = normKey(r.name);
           if (k && !horseByKeyMap.has(k)) horseByKeyMap.set(k, r);
         });
-        rebuildAllDistKeys();
       }
 
       function parseLineup(rawText) {
@@ -733,7 +618,7 @@
       }
 
       function buildPayload() {
-        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, losersSortAsc, lineupSortField, lineupSortAsc, sortMode, sortDistKey, sortAsc, rows, openLogIds, openParticipantLogIds };
+        return { category: activeCat, savedAt: new Date().toISOString(), todayDateStr, lineupText: lineupTextStr, lineupReverseOrder, lineupSortField, lineupSortAsc, sortMode, sortAsc, rows, openLogIds, openParticipantLogIds };
       }
 
       function saveState(msg, isAlert) {
@@ -777,11 +662,9 @@
         el("todayLineupInput").value = lineupTextStr;
         todayLineupItems = parseLineup(lineupTextStr);
         lineupReverseOrder = !!(primary && primary.lineupReverseOrder);
-        losersSortAsc = !!(primary && primary.losersSortAsc);
-        lineupSortField = (primary && primary.lineupSortField) || "losers";
-        lineupSortAsc = !!(primary && primary.lineupSortAsc);
+        lineupSortField = (primary && primary.lineupSortField) || "days";
+        lineupSortAsc = primary ? !!primary.lineupSortAsc : true;
         sortMode = (primary && primary.sortMode) || "date";
-        sortDistKey = (primary && primary.sortDistKey) || null;
         sortAsc = !!(primary && primary.sortAsc);
         todayDateStr = (primary && primary.todayDateStr) || getCurrentDate();
         el("todayDateInput").value = todayDateStr;
@@ -794,38 +677,31 @@
       function renderHorseEntriesLog(r, span) {
         const rawList = Array.isArray(r.entries) ? r.entries : [];
         const indexedList = rawList.map((e, realIdx) => ({ e, realIdx })).sort((a, b) => parseDateScore(b.e.date) - parseDateScore(a.e.date));
-        const fields = ["cheval", "jockey", "date", "distance", "temps", "ecart"];
+        const fields = ["cheval", "jockey", "date", "distance", "ecart"];
         const body = indexedList.map(({ e, realIdx }) => {
           const cum = computeRaceCumulativeGap(e);
-          const sec = parseTimeToSeconds(e.temps);
-          const adjLabel = (sec !== null && cum.lengths !== null && isFinite(cum.lengths) && !cum.isFar) ? formatSecondsToTime(sec - cum.lengths * K_SEC_PER_LENGTH) : "-";
           const cells = fields.map(f => {
             const val = cleanVal(e[f]);
             const cumNote = f === "ecart" && cum.label !== "-" ? `<span class="cumul-sub">[تراكمي: ${esc(cum.label)}]</span>` : "";
             return `<td><span class="editable-cell" contenteditable="true" data-entry-edit="${r.id}|${realIdx}|${f}">${esc(val)}</span>${cumNote}<button type="button" class="mini-copy-btn" data-copy-text="${esc(val)}">⧉</button></td>`;
           }).join("");
-          const fullLine = `${e.cheval} ${e.jockey} ${e.date} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim();
-          return `<tr>${cells}<td><span style="color:var(--gold);">${esc(adjLabel)}</span></td><td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
+          const fullLine = `${e.cheval} ${e.jockey} ${e.date} ${e.distance} ${e.ecart === "-" ? "" : e.ecart}`.trim();
+          return `<tr>${cells}<td><button type="button" class="mini-copy-btn" data-copy-text="${esc(fullLine)}">سطر</button></td></tr>`;
         }).join("");
-        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق)</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>date</th><th>distance</th><th>temps</th><th>ecart</th><th>T_adj</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="8">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
+        return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق)</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>date</th><th>distance</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="6">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
       }
 
       function renderLineupHead() {
         const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅";
-        const distHeaders = allDistKeys.map(k => `<th data-lineup-dist="${esc(k)}">${esc(k)} <span class="sort-arrow">${arrow(k)}</span></th>`).join("");
         el("lineupParticipantsHead").innerHTML = `<tr>
           <th>#</th>
           <th>cheval</th>
           <th>AI Note (أرقام)</th>
           <th>TV / مشاهدتك</th>
           <th>الفارس/الحصان الأخير</th>
-          <th>المدة (أيام)</th>
-          <th data-lineup-sort="losers">متوسط الخاسرين <span class="sort-arrow">${arrow("losers")}</span></th>
-          ${distHeaders}
+          <th data-lineup-sort="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
           <th>date</th>
           <th>distance</th>
-          <th>temps</th>
-          <th data-lineup-sort="adj">T_adj (0L) <span class="sort-arrow">${arrow("adj")}</span></th>
           <th data-lineup-sort="exp">متوسط السباقات الغالية <span class="sort-arrow">${arrow("exp")}</span></th>
           <th>مجمع الفجوات التراكمية (ecarts)</th>
         </tr>`;
@@ -834,7 +710,7 @@
       function renderLineup() {
         renderLineupHead();
         const tbody = el("lineupParticipantsBody");
-        const span = 13 + allDistKeys.length;
+        const span = 10;
         if (!todayLineupItems.length) {
           tbody.innerHTML = `<tr><td colspan="${span}" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`;
           el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return;
@@ -843,23 +719,15 @@
         const items = todayLineupItems.map(it => {
           const h = horseByKeyMap.get(it.key);
           if (h) { matched++; return { num: it.num, horse: h, st: getHorseStats(h) }; }
-          return { num: it.num, horse: null, name: it.name, st: { latest: {}, avgLosers: { avg: null, label: "-" }, avgAdj: { avgSec: Infinity, label: "-" }, expAvg: { avgSec: Infinity, label: "-" }, lastJockey: { same: false, text: "-" }, daysSince: { days: null, label: "-" }, distMap: new Map(), totalCum: { val: 999999 }, dateScore: -1 } };
+          return { num: it.num, horse: null, name: it.name, st: { latest: {}, expAvg: { avgSec: Infinity, label: "-" }, lastJockey: { same: false, text: "-" }, daysSince: { days: null, label: "-" }, totalCum: { val: 999999 }, dateScore: -1 } };
         });
         items.sort((a, b) => {
-          if (lineupSortField === "adj") {
-            const diff = (a.st.avgAdj.avgSec - b.st.avgAdj.avgSec) * (lineupSortAsc ? 1 : -1);
+          if (lineupSortField === "days") {
+            const diff = ((a.st.daysSince.days ?? 999999) - (b.st.daysSince.days ?? 999999)) * (lineupSortAsc ? 1 : -1);
             if (diff !== 0) return diff;
           } else if (lineupSortField === "exp") {
             const diff = (a.st.expAvg.avgSec - b.st.expAvg.avgSec) * (lineupSortAsc ? 1 : -1);
             if (diff !== 0) return diff;
-          } else if (lineupSortField === "losers") {
-            const aAvg = a.st.avgLosers?.avg, bAvg = b.st.avgLosers?.avg;
-            if (aAvg !== null && bAvg !== null && aAvg !== bAvg) return lineupSortAsc ? (aAvg - bAvg) : (bAvg - aAvg);
-            if (aAvg !== null && bAvg === null) return -1;
-            if (aAvg === null && bAvg !== null) return 1;
-          } else {
-            const cmp = compareByDistKey(a.st.distMap, b.st.distMap, lineupSortField, lineupSortAsc);
-            if (cmp !== 0) return cmp;
           }
           const diff = lineupReverseOrder ? ((b.st.totalCum?.val ?? 999999) - (a.st.totalCum?.val ?? 999999)) : ((a.st.totalCum?.val ?? 999999) - (b.st.totalCum?.val ?? 999999));
           return diff !== 0 ? diff : ((b.st.dateScore ?? -1) - (a.st.dateScore ?? -1));
@@ -867,7 +735,6 @@
         tbody.innerHTML = items.map(x => {
           if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td colspan="${span - 2}" class="meta">غير موجود في ${esc(activeCat)}</td></tr>`;
           const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id];
-          const distCells = allDistKeys.map(k => `<td>${renderDistCell(x.st.distMap, k)}</td>`).join("");
           const jClass = x.st.lastJockey.same ? "jockey-match-ok" : "jockey-match-diff";
           const dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)";
           return `<tr class="star-row-highlight">
@@ -877,10 +744,7 @@
             <td>${renderTvCell(x.horse)}</td>
             <td><span class="${jClass}">${x.st.lastJockey.text}</span></td>
             <td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td>
-            <td><strong style="color:var(--ok);">${esc(x.st.avgLosers.label)}</strong></td>
-            ${distCells}
-            <td>${esc(l.date)}</td><td>${esc(l.distance)}</td><td>${esc(l.temps)}</td>
-            <td><strong style="color:var(--gold);">${esc(x.st.avgAdj.label)}</strong></td>
+            <td>${esc(l.date)}</td><td>${esc(l.distance)}</td>
             <td><strong style="color:var(--accent);">${esc(x.st.expAvg.label)}</strong></td>
             <td>${renderEcartsPool(x.horse.entries)}</td>
           </tr>${isOpen ? renderHorseEntriesLog(x.horse, span) : ""}`;
@@ -889,26 +753,23 @@
       }
 
       function renderUnifiedHead() {
-        const arrow = (m, k) => (sortMode === m && (!k || sortDistKey === k)) ? (sortAsc ? "↑" : "↓") : "⇅";
-        const distHeaders = allDistKeys.map(k => `<th data-uni-dist="${esc(k)}">${esc(k)} <span class="sort-arrow">${arrow("dist", k)}</span></th>`).join("");
+        const arrow = m => sortMode === m ? (sortAsc ? "↑" : "↓") : "⇅";
         el("unifiedTableHead").innerHTML = `<tr>
-          <th data-col="count">عدد السباقات</th>
-          <th data-col="cum">تجمع التراكم</th>
-          <th data-col="name">اسم الحصان</th>
-          <th data-col="days">المدة (أيام)</th>
+          <th data-col="count">عدد السباقات <span class="sort-arrow">${arrow("count")}</span></th>
+          <th data-col="cum">تجمع التراكم <span class="sort-arrow">${arrow("cum")}</span></th>
+          <th data-col="name">اسم الحصان <span class="sort-arrow">${arrow("name")}</span></th>
+          <th data-col="days">المدة (أيام) <span class="sort-arrow">${arrow("days")}</span></th>
           <th data-col="jockey">الفارس/الأخير</th>
-          <th data-col="adj">T_adj (0L)</th>
-          <th data-col="exp">متوسط الغالية</th>
+          <th data-col="exp">متوسط الغالية <span class="sort-arrow">${arrow("exp")}</span></th>
           <th data-col="note" contenteditable="true">ملاحظة</th>
-          ${distHeaders}
-          <th data-col="date">مجمع الفجوات التراكمية (ecarts)</th>
+          <th data-col="date">مجمع الفجوات التراكمية (ecarts) <span class="sort-arrow">${arrow("date")}</span></th>
         </tr>`;
       }
 
       function renderUnified() {
         renderUnifiedHead();
         const tbody = el("unifiedTableBody");
-        const span = 9 + allDistKeys.length;
+        const span = 8;
         const q = searchQuery.trim().toLowerCase();
         const filtered = q ? rows.filter(r => JSON.stringify(r).toLowerCase().includes(q)) : rows;
         const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -924,12 +785,10 @@
         let built = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE).map(r => ({ r, st: getHorseStats(r) }));
         const dir = sortAsc ? 1 : -1;
         built.sort((a, b) => {
-          if (sortMode === "dist" && sortDistKey) return compareByDistKey(a.st.distMap, b.st.distMap, sortDistKey, sortAsc);
           if (sortMode === "count") return (a.st.count - b.st.count) * dir;
           if (sortMode === "cum") return (a.st.totalCum.val - b.st.totalCum.val) * dir;
           if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * dir;
           if (sortMode === "days") return ((a.st.daysSince.days ?? 999999) - (b.st.daysSince.days ?? 999999)) * dir;
-          if (sortMode === "adj") return (a.st.avgAdj.avgSec - b.st.avgAdj.avgSec) * dir;
           if (sortMode === "exp") return (a.st.expAvg.avgSec - b.st.expAvg.avgSec) * dir;
           if (sortMode === "note") return String(a.r.note).localeCompare(String(b.r.note)) * dir;
           return (a.st.dateScore - b.st.dateScore) * dir;
@@ -938,17 +797,14 @@
         tbody.innerHTML = built.map(({r, st}) => {
           const isOpen = !!openLogIds[r.id];
           const isStar = todayLineupItems.some(it => it.key === normKey(r.name));
-          const distCells = allDistKeys.map(k => `<td>${renderDistCell(st.distMap, k)} <span class="sep">|</span></td>`).join("");
           return `<tr${isStar ? ' class="star-row-highlight"' : ""}>
             <td>${st.count} <span class="sep">|</span></td>
             <td><strong style="color:var(--gold);">${esc(st.totalCum.label)}</strong> <span class="sep">|</span></td>
             <td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td>
             <td>${esc(st.daysSince.label)} <span class="sep">|</span></td>
             <td><span class="${st.lastJockey.same ? "jockey-match-ok" : "jockey-match-diff"}">${st.lastJockey.text}</span> <span class="sep">|</span></td>
-            <td><strong style="color:var(--gold);">${esc(st.avgAdj.label)}</strong> <span class="sep">|</span></td>
             <td><strong style="color:var(--accent);">${esc(st.expAvg.label)}</strong> <span class="sep">|</span></td>
             <td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td>
-            ${distCells}
             <td>${renderEcartsPool(r.entries)}</td>
           </tr>${isOpen ? renderHorseEntriesLog(r, span) : ""}`;
         }).join("");
@@ -987,7 +843,7 @@
           const h = horseByIdMap.get(hBtn.dataset.copyHorseLog);
           if (!h) return;
           const sortedEntries = (h.entries || []).slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
-          const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.date} ${x.distance} ${x.temps} ${x.ecart === "-" ? "" : x.ecart}`.trim());
+          const lines = sortedEntries.map(x => `${x.cheval} ${x.jockey} ${x.date} ${x.distance} ${x.ecart === "-" ? "" : x.ecart}`.trim());
           copyTextFast(lines.join("\n"), `سجل ${h.name}`);
         }
       });
@@ -1029,7 +885,7 @@
       el("previewParseBtn").addEventListener("click", () => {
         const p = parseInputLines(el("pipeTextInput").value);
         el("parsePreviewBox").style.display = "block";
-        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.cheval} | ${x.jockey} | ${x.date} | ${x.distance} | ${x.temps} | ${x.ecart}`).join("\n") || "لا يوجد";
+        el("parsePreviewBox").textContent = p.map((x,i)=>`${i+1}) ${x.cheval} | ${x.jockey} | ${x.date} | ${x.distance} | ${x.ecart}`).join("\n") || "لا يوجد";
       });
 
       function syncLineup() { lineupTextStr = el("todayLineupInput").value; todayLineupItems = parseLineup(lineupTextStr); saveState(`تم تحديث المقارنة (${todayLineupItems.length} مشارك).`, false); renderAll(); }
@@ -1038,21 +894,12 @@
       el("refreshLineupBtn").addEventListener("click", syncLineup);
 
       el("lineupParticipantsHead").addEventListener("click", e => {
-        const dTh = e.target.closest("th[data-lineup-dist]");
-        if (dTh) {
-          const k = dTh.dataset.lineupDist;
-          if (lineupSortField === k) lineupSortAsc = !lineupSortAsc;
-          else { lineupSortField = k; lineupSortAsc = true; }
-          updateTitles(); saveState(`تم فرز المشاركين حسب متوسط ${k}.`, false);
-          renderLineup(); return;
-        }
         const sTh = e.target.closest("th[data-lineup-sort]");
-        if (sTh) {
-          const field = sTh.dataset.lineupSort;
-          if (lineupSortField === field) lineupSortAsc = !lineupSortAsc;
-          else { lineupSortField = field; lineupSortAsc = true; }
-          updateTitles(); saveState(`تم فرز المشاركين (${field}).`, false); renderLineup();
-        }
+        if (!sTh) return;
+        const field = sTh.dataset.lineupSort;
+        if (lineupSortField === field) lineupSortAsc = !lineupSortAsc;
+        else { lineupSortField = field; lineupSortAsc = true; }
+        updateTitles(); saveState(`تم فرز المشاركين (${field}).`, false); renderLineup();
       });
 
       function flipOrder() { lineupReverseOrder = !lineupReverseOrder; updateTitles(); saveState(null, false); renderAll(); }
@@ -1063,21 +910,14 @@
       el("clearLineupBtn").addEventListener("click", clearLineup);
       el("tableClearStarBtn").addEventListener("click", clearLineup);
 
-      el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "cum"; sortDistKey = null; sortAsc = true; renderUnified(); setStatus("تم الفرز حسب تجمع التراكم.", false); });
+      el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "cum"; sortAsc = true; renderUnified(); setStatus("تم الفرز حسب تجمع التراكم.", false); });
 
       el("unifiedTableHead").addEventListener("click", e => {
-        const dTh = e.target.closest("th[data-uni-dist]");
-        if (dTh) {
-          const k = dTh.dataset.uniDist;
-          if (sortMode === "dist" && sortDistKey === k) sortAsc = !sortAsc;
-          else { sortMode = "dist"; sortDistKey = k; sortAsc = true; }
-          renderUnified(); return;
-        }
         const th = e.target.closest("th[data-col]");
         if (!th || document.activeElement === th) return;
         const mode = th.dataset.col;
-        sortAsc = (sortMode === mode && !sortDistKey) ? !sortAsc : (mode === "cum" || mode === "adj" || mode === "exp" || mode === "days");
-        sortMode = mode; sortDistKey = null; renderUnified();
+        sortAsc = (sortMode === mode) ? !sortAsc : (mode === "cum" || mode === "exp" || mode === "days");
+        sortMode = mode; renderUnified();
       });
 
       el("lineupParticipantsBody").addEventListener("click", e => {
@@ -1123,29 +963,4 @@
         rd.readAsText(f, "utf-8");
       });
       el("copyBackupJsonBtn").addEventListener("click", () => copyTextFast(JSON.stringify(buildPayload()), "JSON"));
-      el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); saveState("تم الدمج بدون تكرار.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows; invalidateMaps(); saveState("تم الاستبدال.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
-      el("copyFullTableBtn").addEventListener("click", () => {
-        const lines = [];
-        rows.forEach(r => (r.entries || []).forEach(e => lines.push(`${e.cheval} ${e.jockey} ${e.date} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim())));
-        copyTextFast(lines.join("\n"), "السجل كاملاً");
-      });
-      el("copyLineupFullDataBtn").addEventListener("click", () => {
-        const t = todayLineupItems.map(it => { const h = horseByKeyMap.get(it.key); if (!h) return `#${it.num} ${it.name}`; const st = getHorseStats(h); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} ${h.name} | TV:${h.tvNote || "-"} | ${st.daysSince.label} | ${st.lastJockey.plain || "-"} | ${st.expAvg.label} | ${l.date || "-"} | ${l.distance || "-"} | ${l.temps || "-"} | ${l.ecart || "-"}`; }).join("\n");
-        copyTextFast(t, "بيانات المشاركين");
-      });
-      el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
-      el("savePageNowBtn").addEventListener("click", () => saveState("تم الحفظ الآن.", false));
-      el("clearTableBtn").addEventListener("click", () => {
-        if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return;
-        rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll();
-      });
-      el("setTodayNowBtn").addEventListener("click", () => { todayDateStr = getCurrentDate(); el("todayDateInput").value = todayDateStr; saveState("تم تحديث التاريخ.", false); renderAll(); });
-      el("todayDateInput").addEventListener("change", () => { todayDateStr = el("todayDateInput").value.trim(); saveState("تم تحديث التاريخ.", false); renderAll(); });
-      el("toggleAllLogsBtn").addEventListener("click", () => { const anyOpen = rows.some(r=>openLogIds[r.id]); openLogIds = {}; if (!anyOpen) rows.forEach(r=>openLogIds[r.id]=true); renderUnified(); });
-
-      loadCategory("AP");
-    })();
-  </script>
-</body>
-</html>
+      el("restoreMergeJsonBtn").addEvent
