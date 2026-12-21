@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.2)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.3)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -88,7 +88,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.2</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.3</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -124,7 +124,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.2)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v5.3)...</div>
     </div>
 
     <div class="box">
@@ -181,14 +181,14 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.2 — سهم تصنيف سريع + AI Note + صعوبة السباق + المدربين %</span>
+        <span class="meta">v5.3 — متوسط الجمع (k) + سهم تصنيف + AI Note + صعوبة السباق</span>
       </div>
 
       <div class="table-wrap">
         <table class="data-table">
           <thead id="lineupParticipantsHead"></thead>
           <tbody id="lineupParticipantsBody">
-            <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
+            <tr><td colspan="12" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>
           </tbody>
         </table>
       </div>
@@ -521,6 +521,35 @@
         };
       }
 
+      // v5.3: متوسط جمع أرقام السباقات (k) مع متوسط الفجوة
+      function formatK(val) {
+        if (!val || !isFinite(val)) return "0k";
+        const k = val / 1000;
+        return (Number.isInteger(k) ? String(k) : k.toFixed(1).replace(/\.0$/, "")) + "k";
+      }
+      function computePrixGapAverage(entries) {
+        const list = (Array.isArray(entries) ? entries : [])
+          .map(e => ({ prixNum: parseInt(cleanVal(e?.prix), 10) || 0, gap: computeRaceCumulativeGap(e) }))
+          .filter(x => x.prixNum > 0);
+        if (!list.length) return { avgPrix: null, avgGap: null, text: "-", html: "-" };
+
+        let prixSum = 0, gapSum = 0, gapCnt = 0;
+        list.forEach(x => {
+          prixSum += x.prixNum;
+          if (x.gap.lengths !== null && isFinite(x.gap.lengths)) { gapSum += x.gap.lengths; gapCnt += 1; }
+        });
+        const avgPrix = prixSum / list.length;
+        const avgGap = gapCnt > 0 ? (gapSum / gapCnt) : null;
+        const gapFmt = avgGap !== null ? (Number.isInteger(avgGap) ? String(avgGap) : avgGap.toFixed(1).replace(/\.0$/, "")) : "-";
+        const text = `${formatK(avgPrix)}(${gapFmt})`;
+        return {
+          avgPrix,
+          avgGap,
+          text,
+          html: `<span class="prix-tag">${esc(formatK(avgPrix))}</span>(<span style="color:var(--ok);font-weight:700;">${esc(gapFmt)}</span>)`
+        };
+      }
+
       function computeRaceDifficultyForecast(entries, aiScore, daysSince, gapInfo) {
         const list = Array.isArray(entries) ? entries : [];
         if (!list.length) return { level: 3, arrow: "→", text: "سباق متوسط (بلا سجل)" };
@@ -601,8 +630,8 @@
       function findHorseByKeySmart(key) { if (!key) return null; if (horseByKeyMap.has(key)) return horseByKeyMap.get(key); const stripped = key.replace(/(el|er|fal|atlas|ghaba|maamora|essafa|grine)$/g, ""); return (stripped.length >= 4 && horseByKeyMap.has(stripped)) ? horseByKeyMap.get(stripped) : null; }
       function getHorseStats(r, overrideJockey, overrideTrainer) {
         const entries = Array.isArray(r.entries) ? r.entries : [], sorted = entries.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date)), latest = sorted[0] || {};
-        const gapInfo = computeGapSummary(entries), prixAvg = computePrixTimeAvg(entries), jockeyRank = getJockeyDisplayLabel(latest.jockey, overrideJockey), trainerRank = getTrainerDisplayLabel(r, latest, overrideTrainer), daysSince = computeDaysSinceLastRace(latest.date, todayDateStr), aiNote = computeHighPrixAiAnalysis(entries, jockeyRank, trainerRank, daysSince, gapInfo), date = cleanVal(latest.date);
-        return { count: entries.length, latest, gapInfo, prixAvg, jockeyRank, trainerRank, daysSince, aiNote, date, dateScore: parseDateScore(date) };
+        const gapInfo = computeGapSummary(entries), prixAvg = computePrixTimeAvg(entries), prixGapAvg = computePrixGapAverage(entries), jockeyRank = getJockeyDisplayLabel(latest.jockey, overrideJockey), trainerRank = getTrainerDisplayLabel(r, latest, overrideTrainer), daysSince = computeDaysSinceLastRace(latest.date, todayDateStr), aiNote = computeHighPrixAiAnalysis(entries, jockeyRank, trainerRank, daysSince, gapInfo), date = cleanVal(latest.date);
+        return { count: entries.length, latest, gapInfo, prixAvg, prixGapAvg, jockeyRank, trainerRank, daysSince, aiNote, date, dateScore: parseDateScore(date) };
       }
       function invalidateMaps() { horseByIdMap.clear(); horseByKeyMap.clear(); rows.forEach(r => { r.name = canonicalHorseName(r.name); horseByIdMap.set(r.id, r); const k = normKey(r.name); if (k && !horseByKeyMap.has(k)) horseByKeyMap.set(k, r); }); rebuildRankMaps(); }
       function parseLineup(rawText) {
@@ -643,7 +672,7 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.2</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.3</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -670,7 +699,7 @@
         updateTitles();
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.2.`, false);
+        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.3.`, false);
         const idbObj = await loadIdb(catId);
         if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
           mergeRowsPayload(idbObj.rows);
@@ -678,7 +707,7 @@
           syncTrainersFromLineup();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.2.`, false);
+          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.3.`, false);
         }
       }
       function compareNullableNum(a, b, asc) { const aOk = (a !== null && a !== undefined && isFinite(a)), bOk = (b !== null && b !== undefined && isFinite(b)); if (!aOk && !bOk) return 0; if (!aOk) return 1; if (!bOk) return -1; return (a - b) * (asc ? 1 : -1); }
@@ -695,21 +724,21 @@
         }).join("");
         return `<tr class="log-row"><td colspan="${span}"><div class="sub-log-box"><div class="sub-log-title"><span>سجل ${esc(r.name)} (${rawList.length} سباق فريد | أعلى رقم: ${maxPrix || "-"})</span><button type="button" class="mini-copy-btn" data-copy-horse-log="${r.id}">نسخ كل السجل</button></div><table class="sub-log-table"><thead><tr><th>cheval</th><th>jockey</th><th>trainer</th><th>place/partants</th><th>prix</th><th>date</th><th>distance</th><th>temps</th><th>ecart</th><th>نسخ</th></tr></thead><tbody>${body || '<tr><td colspan="10">لا توجد سباقات</td></tr>'}</tbody></table></div></td></tr>`;
       }
-      function renderLineupHead() { const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅"; el("lineupParticipantsHead").innerHTML = `<tr><th>#</th><th>cheval</th><th data-lineup-sort="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th><th data-lineup-sort="trank">المدرب / % <span class="sort-arrow">${arrow("trank")}</span></th><th data-lineup-sort="days">المدة <span class="sort-arrow">${arrow("days")}</span></th><th data-lineup-sort="avgGap">متوسط الفجوة / عدد <span class="sort-arrow">${arrow("avgGap")}</span></th><th>date</th><th>dist</th><th data-lineup-sort="prix">mt/dist/hip <span class="sort-arrow">${arrow("prix")}</span></th><th>ecarts</th><th data-lineup-sort="diff">AI Note + صعوبة السباق <span class="sort-arrow">${arrow("diff")}</span></th></tr>`; }
+      function renderLineupHead() { const arrow = f => lineupSortField === f ? (lineupSortAsc ? "↑" : "↓") : "⇅"; el("lineupParticipantsHead").innerHTML = `<tr><th>#</th><th>cheval</th><th data-lineup-sort="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th><th data-lineup-sort="trank">المدرب / % <span class="sort-arrow">${arrow("trank")}</span></th><th data-lineup-sort="days">المدة <span class="sort-arrow">${arrow("days")}</span></th><th data-lineup-sort="avgGap">متوسط الفجوة / عدد <span class="sort-arrow">${arrow("avgGap")}</span></th><th>date</th><th>dist</th><th data-lineup-sort="prix">mt/dist/hip <span class="sort-arrow">${arrow("prix")}</span></th><th data-lineup-sort="prixGapAvg">متوسط الجمع(k) <span class="sort-arrow">${arrow("prixGapAvg")}</span></th><th>ecarts</th><th data-lineup-sort="diff">AI Note + صعوبة السباق <span class="sort-arrow">${arrow("diff")}</span></th></tr>`; }
       function renderLineup() {
         renderLineupHead();
-        const tbody = el("lineupParticipantsBody"), span = 11;
+        const tbody = el("lineupParticipantsBody"), span = 12;
         if (!todayLineupItems.length) { tbody.innerHTML = `<tr><td colspan="${span}" style="text-align:center;color:var(--muted);padding:12px;">الصق أسماء المشاركين في الأعلى.</td></tr>`; el("lineupTransferredCount").textContent = "0 مشارك | بيانات منقولة: 0"; return; }
         let matched = 0;
-        const items = todayLineupItems.map(it => { const h = findHorseByKeySmart(it.key); if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, trainer: it.trainer, st: getHorseStats(h, it.jockey, it.trainer) }; } return { num: it.num, horse: null, name: it.name, st: { latest: {}, prixAvg: { avgSec: null, topPrix: 0, html: "-" }, jockeyRank: getJockeyDisplayLabel("-", it.jockey), trainerRank: getTrainerDisplayLabel(null, null, it.trainer), daysSince: { days: null, label: "-" }, aiNote: { score: 0, diffLevel: 0, label: "بلا سجل", diffLabel: "→ سباق متوسط", cls: "ai-low" }, gapInfo: { totalNum: null, avgNum: null, raceCount: 0, avgLabel: "-" }, dateScore: -1 } }; });
-        items.sort((a, b) => { let d = 0; if (lineupSortField === "diff") d = compareNullableNum(a.st.aiNote.diffLevel, b.st.aiNote.diffLevel, lineupSortAsc); else if (lineupSortField === "ai") d = compareNullableNum(a.st.aiNote.score, b.st.aiNote.score, lineupSortAsc); else if (lineupSortField === "days") d = compareNullableNum(a.st.daysSince.days, b.st.daysSince.days, lineupSortAsc); else if (lineupSortField === "avgGap") d = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, lineupSortAsc); else if (lineupSortField === "prix") d = compareNullableNum(a.st.prixAvg.topPrix, b.st.prixAvg.topPrix, !lineupSortAsc); else if (lineupSortField === "jrank") d = compareNullableNum(a.st.jockeyRank.pct >= 0 ? a.st.jockeyRank.pct : null, b.st.jockeyRank.pct >= 0 ? b.st.jockeyRank.pct : null, lineupSortAsc); else if (lineupSortField === "trank") d = compareNullableNum(a.st.trainerRank.pct >= 0 ? a.st.trainerRank.pct : null, b.st.trainerRank.pct >= 0 ? b.st.trainerRank.pct : null, lineupSortAsc); if (d !== 0) return d; const gapTie = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, !lineupReverseOrder); return gapTie !== 0 ? gapTie : (a.num - b.num); });
-        tbody.innerHTML = items.map(x => { const jrCount = x.st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${x.st.jockeyRank.count})</span>` : ""; const trCount = x.st.trainerRank.count > 0 ? `<span class="jockey-samples">(${x.st.trainerRank.count})</span>` : ""; const aiHtml = renderAiCell(x.st.aiNote); if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td><td><span class="trainer-rank-pill">${esc(x.st.trainerRank.text)}</span>${trCount}</td><td colspan="${span - 5}" class="meta">غير موجود في ${esc(activeCat)}</td><td>${aiHtml}</td></tr>`; const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id], dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)"; return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td><td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td><td><span class="trainer-rank-pill">${esc(x.st.trainerRank.text)}</span>${trCount}</td><td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td><td><strong style="color:var(--gold);">${esc(x.st.gapInfo.avgLabel)}</strong></td><td>${esc(l.date)}</td><td>${esc(shortDist(l.distance))}</td><td>${x.st.prixAvg.html}</td><td>${renderEcartsPool(x.horse.entries)}</td><td>${aiHtml}</td></tr>${isOpen ? renderHorseEntriesLog(x.horse, span) : ""}`; }).join("");
+        const items = todayLineupItems.map(it => { const h = findHorseByKeySmart(it.key); if (h) { matched++; return { num: it.num, horse: h, jockey: it.jockey, trainer: it.trainer, st: getHorseStats(h, it.jockey, it.trainer) }; } return { num: it.num, horse: null, name: it.name, st: { latest: {}, prixAvg: { avgSec: null, topPrix: 0, html: "-" }, prixGapAvg: { avgPrix: null, avgGap: null, text: "-", html: "-" }, jockeyRank: getJockeyDisplayLabel("-", it.jockey), trainerRank: getTrainerDisplayLabel(null, null, it.trainer), daysSince: { days: null, label: "-" }, aiNote: { score: 0, diffLevel: 0, label: "بلا سجل", diffLabel: "→ سباق متوسط", cls: "ai-low" }, gapInfo: { totalNum: null, avgNum: null, raceCount: 0, avgLabel: "-" }, dateScore: -1 } }; });
+        items.sort((a, b) => { let d = 0; if (lineupSortField === "diff") d = compareNullableNum(a.st.aiNote.diffLevel, b.st.aiNote.diffLevel, lineupSortAsc); else if (lineupSortField === "ai") d = compareNullableNum(a.st.aiNote.score, b.st.aiNote.score, lineupSortAsc); else if (lineupSortField === "days") d = compareNullableNum(a.st.daysSince.days, b.st.daysSince.days, lineupSortAsc); else if (lineupSortField === "avgGap") d = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, lineupSortAsc); else if (lineupSortField === "prix") d = compareNullableNum(a.st.prixAvg.topPrix, b.st.prixAvg.topPrix, !lineupSortAsc); else if (lineupSortField === "prixGapAvg") d = compareNullableNum(a.st.prixGapAvg.avgPrix, b.st.prixGapAvg.avgPrix, lineupSortAsc); else if (lineupSortField === "jrank") d = compareNullableNum(a.st.jockeyRank.pct >= 0 ? a.st.jockeyRank.pct : null, b.st.jockeyRank.pct >= 0 ? b.st.jockeyRank.pct : null, lineupSortAsc); else if (lineupSortField === "trank") d = compareNullableNum(a.st.trainerRank.pct >= 0 ? a.st.trainerRank.pct : null, b.st.trainerRank.pct >= 0 ? b.st.trainerRank.pct : null, lineupSortAsc); if (d !== 0) return d; const gapTie = compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, !lineupReverseOrder); return gapTie !== 0 ? gapTie : (a.num - b.num); });
+        tbody.innerHTML = items.map(x => { const jrCount = x.st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${x.st.jockeyRank.count})</span>` : ""; const trCount = x.st.trainerRank.count > 0 ? `<span class="jockey-samples">(${x.st.trainerRank.count})</span>` : ""; const aiHtml = renderAiCell(x.st.aiNote); if (!x.horse) return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span>${esc(x.name)}</td><td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td><td><span class="trainer-rank-pill">${esc(x.st.trainerRank.text)}</span>${trCount}</td><td colspan="${span - 6}" class="meta">غير موجود في ${esc(activeCat)}</td><td>${aiHtml}</td></tr>`; const l = x.st.latest, isOpen = !!openParticipantLogIds[x.horse.id], dColor = (x.st.daysSince.days !== null && x.st.daysSince.days > 90) ? "var(--danger)" : "var(--ok)"; return `<tr class="star-row-highlight"><td>#${x.num}</td><td><span class="gold-star">★</span><button type="button" class="horse-toggle-btn" data-part-toggle="${x.horse.id}">${isOpen ? "▾ " : "▸ "}${esc(x.horse.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(x.horse.name)}">⧉</button></td><td><span class="jockey-rank-pill">${esc(x.st.jockeyRank.text)}</span>${jrCount}</td><td><span class="trainer-rank-pill">${esc(x.st.trainerRank.text)}</span>${trCount}</td><td><strong style="color:${dColor};">${esc(x.st.daysSince.label)}</strong></td><td><strong style="color:var(--gold);">${esc(x.st.gapInfo.avgLabel)}</strong></td><td>${esc(l.date)}</td><td>${esc(shortDist(l.distance))}</td><td>${x.st.prixAvg.html}</td><td>${x.st.prixGapAvg.html}</td><td>${renderEcartsPool(x.horse.entries)}</td><td>${aiHtml}</td></tr>${isOpen ? renderHorseEntriesLog(x.horse, span) : ""}`; }).join("");
         el("lineupTransferredCount").textContent = `${items.length} مشارك | بيانات منقولة: ${matched}`;
       }
-      function renderUnifiedHead() { const arrow = m => sortMode === m ? (sortAsc ? "↑" : "↓") : "⇅"; el("unifiedTableHead").innerHTML = `<tr><th data-col="count">سباقات <span class="sort-arrow">${arrow("count")}</span></th><th data-col="cum">تراكم <span class="sort-arrow">${arrow("cum")}</span></th><th data-col="avgGap">متوسط الفجوة / عدد <span class="sort-arrow">${arrow("avgGap")}</span></th><th data-col="name">cheval <span class="sort-arrow">${arrow("name")}</span></th><th data-col="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th><th data-col="trank">المدرب / % <span class="sort-arrow">${arrow("trank")}</span></th><th data-col="days">المدة <span class="sort-arrow">${arrow("days")}</span></th><th data-col="prix">mt/dist/hip <span class="sort-arrow">${arrow("prix")}</span></th><th data-col="note" contenteditable="true">ملاحظة</th><th data-col="date">ecarts <span class="sort-arrow">${arrow("date")}</span></th><th data-col="diff">AI Note + صعوبة السباق <span class="sort-arrow">${arrow("diff")}</span></th></tr>`; }
+      function renderUnifiedHead() { const arrow = m => sortMode === m ? (sortAsc ? "↑" : "↓") : "⇅"; el("unifiedTableHead").innerHTML = `<tr><th data-col="count">سباقات <span class="sort-arrow">${arrow("count")}</span></th><th data-col="cum">تراكم <span class="sort-arrow">${arrow("cum")}</span></th><th data-col="avgGap">متوسط الفجوة / عدد <span class="sort-arrow">${arrow("avgGap")}</span></th><th data-col="name">cheval <span class="sort-arrow">${arrow("name")}</span></th><th data-col="jrank">الفارس / % <span class="sort-arrow">${arrow("jrank")}</span></th><th data-col="trank">المدرب / % <span class="sort-arrow">${arrow("trank")}</span></th><th data-col="days">المدة <span class="sort-arrow">${arrow("days")}</span></th><th data-col="prix">mt/dist/hip <span class="sort-arrow">${arrow("prix")}</span></th><th data-col="prixGapAvg">متوسط الجمع(k) <span class="sort-arrow">${arrow("prixGapAvg")}</span></th><th data-col="note" contenteditable="true">ملاحظة</th><th data-col="date">ecarts <span class="sort-arrow">${arrow("date")}</span></th><th data-col="diff">AI Note + صعوبة السباق <span class="sort-arrow">${arrow("diff")}</span></th></tr>`; }
       function renderUnified() {
         renderUnifiedHead();
-        const tbody = el("unifiedTableBody"), span = 11, q = searchQuery.trim().toLowerCase();
+        const tbody = el("unifiedTableBody"), span = 12, q = searchQuery.trim().toLowerCase();
         const filtered = q ? rows.filter(r => JSON.stringify(r).toLowerCase().includes(q)) : rows;
         const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
         currentPage = Math.min(Math.max(1, currentPage), totalPages);
@@ -718,8 +747,8 @@
         el("pageNextBtn").disabled = el("pageLastBtn").disabled = currentPage >= totalPages;
         if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="${span}" style="text-align:center;color:var(--muted);padding:14px;">لا توجد بيانات في ${esc(activeCat)}.</td></tr>`; el("unifiedTableInfo").textContent = `إجمالي الخيول (${activeCat}): 0`; return; }
         let built = filtered.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE).map(r => ({ r, st: getHorseStats(r) }));
-        built.sort((a, b) => { if (sortMode === "diff") return compareNullableNum(a.st.aiNote.diffLevel, b.st.aiNote.diffLevel, sortAsc); if (sortMode === "ai") return compareNullableNum(a.st.aiNote.score, b.st.aiNote.score, sortAsc); if (sortMode === "count") return compareNullableNum(a.st.count, b.st.count, sortAsc); if (sortMode === "cum") return compareNullableNum(a.st.gapInfo.totalNum, b.st.gapInfo.totalNum, sortAsc); if (sortMode === "avgGap") return compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, sortAsc); if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * (sortAsc ? 1 : -1); if (sortMode === "jrank") return compareNullableNum(a.st.jockeyRank.pct >= 0 ? a.st.jockeyRank.pct : null, b.st.jockeyRank.pct >= 0 ? b.st.jockeyRank.pct : null, sortAsc); if (sortMode === "trank") return compareNullableNum(a.st.trainerRank.pct >= 0 ? a.st.trainerRank.pct : null, b.st.trainerRank.pct >= 0 ? b.st.trainerRank.pct : null, sortAsc); if (sortMode === "days") return compareNullableNum(a.st.daysSince.days, b.st.daysSince.days, sortAsc); if (sortMode === "prix") return compareNullableNum(a.st.prixAvg.topPrix, b.st.prixAvg.topPrix, !sortAsc); if (sortMode === "note") return String(a.r.note).localeCompare(String(b.r.note)) * (sortAsc ? 1 : -1); return compareNullableNum(a.st.dateScore >= 0 ? a.st.dateScore : null, b.st.dateScore >= 0 ? b.st.dateScore : null, sortAsc); });
-        tbody.innerHTML = built.map(({r, st}) => { const isOpen = !!openLogIds[r.id], isStar = todayLineupItems.some(it => it.key === normKey(r.name)); const jrCount = st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${st.jockeyRank.count})</span>` : ""; const trCount = st.trainerRank.count > 0 ? `<span class="jockey-samples">(${st.trainerRank.count})</span>` : ""; return `<tr${isStar ? ' class="star-row-highlight"' : ""}><td>${st.count} <span class="sep">|</span></td><td><strong style="color:var(--gold);">${esc(st.gapInfo.totalLabel)}</strong> <span class="sep">|</span></td><td><strong style="color:var(--ok);">${esc(st.gapInfo.avgLabel)}</strong> <span class="sep">|</span></td><td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td><td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span>${jrCount} <span class="sep">|</span></td><td><span class="trainer-rank-pill">${esc(st.trainerRank.text)}</span>${trCount} <span class="sep">|</span></td><td>${esc(st.daysSince.label)} <span class="sep">|</span></td><td>${st.prixAvg.html} <span class="sep">|</span></td><td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td><td>${renderEcartsPool(r.entries)}</td><td>${renderAiCell(st.aiNote)}</td></tr>${isOpen ? renderHorseEntriesLog(r, span) : ""}`; }).join("");
+        built.sort((a, b) => { if (sortMode === "diff") return compareNullableNum(a.st.aiNote.diffLevel, b.st.aiNote.diffLevel, sortAsc); if (sortMode === "ai") return compareNullableNum(a.st.aiNote.score, b.st.aiNote.score, sortAsc); if (sortMode === "count") return compareNullableNum(a.st.count, b.st.count, sortAsc); if (sortMode === "cum") return compareNullableNum(a.st.gapInfo.totalNum, b.st.gapInfo.totalNum, sortAsc); if (sortMode === "avgGap") return compareNullableNum(a.st.gapInfo.avgNum, b.st.gapInfo.avgNum, sortAsc); if (sortMode === "name") return String(a.r.name).localeCompare(String(b.r.name)) * (sortAsc ? 1 : -1); if (sortMode === "jrank") return compareNullableNum(a.st.jockeyRank.pct >= 0 ? a.st.jockeyRank.pct : null, b.st.jockeyRank.pct >= 0 ? b.st.jockeyRank.pct : null, sortAsc); if (sortMode === "trank") return compareNullableNum(a.st.trainerRank.pct >= 0 ? a.st.trainerRank.pct : null, b.st.trainerRank.pct >= 0 ? b.st.trainerRank.pct : null, sortAsc); if (sortMode === "days") return compareNullableNum(a.st.daysSince.days, b.st.daysSince.days, sortAsc); if (sortMode === "prix") return compareNullableNum(a.st.prixAvg.topPrix, b.st.prixAvg.topPrix, !sortAsc); if (sortMode === "prixGapAvg") return compareNullableNum(a.st.prixGapAvg.avgPrix, b.st.prixGapAvg.avgPrix, sortAsc); if (sortMode === "note") return String(a.r.note).localeCompare(String(b.r.note)) * (sortAsc ? 1 : -1); return compareNullableNum(a.st.dateScore >= 0 ? a.st.dateScore : null, b.st.dateScore >= 0 ? b.st.dateScore : null, sortAsc); });
+        tbody.innerHTML = built.map(({r, st}) => { const isOpen = !!openLogIds[r.id], isStar = todayLineupItems.some(it => it.key === normKey(r.name)); const jrCount = st.jockeyRank.count > 0 ? `<span class="jockey-samples">(${st.jockeyRank.count})</span>` : ""; const trCount = st.trainerRank.count > 0 ? `<span class="jockey-samples">(${st.trainerRank.count})</span>` : ""; return `<tr${isStar ? ' class="star-row-highlight"' : ""}><td>${st.count} <span class="sep">|</span></td><td><strong style="color:var(--gold);">${esc(st.gapInfo.totalLabel)}</strong> <span class="sep">|</span></td><td><strong style="color:var(--ok);">${esc(st.gapInfo.avgLabel)}</strong> <span class="sep">|</span></td><td><button type="button" class="horse-toggle-btn" data-toggle-id="${r.id}">${isOpen ? "▾ " : "▸ "}${isStar ? '<span class="gold-star">★</span>' : ""}${esc(r.name)}</button><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.name)}">⧉</button> <span class="sep">|</span></td><td><span class="jockey-rank-pill">${esc(st.jockeyRank.text)}</span>${jrCount} <span class="sep">|</span></td><td><span class="trainer-rank-pill">${esc(st.trainerRank.text)}</span>${trCount} <span class="sep">|</span></td><td>${esc(st.daysSince.label)} <span class="sep">|</span></td><td>${st.prixAvg.html} <span class="sep">|</span></td><td>${st.prixGapAvg.html} <span class="sep">|</span></td><td><span class="editable-note" contenteditable="true" data-note-id="${r.id}">${esc(r.note)}</span><button type="button" class="mini-copy-btn" data-copy-text="${esc(r.note)}">⧉</button> <span class="sep">|</span></td><td>${renderEcartsPool(r.entries)}</td><td>${renderAiCell(st.aiNote)}</td></tr>${isOpen ? renderHorseEntriesLog(r, span) : ""}`; }).join("");
         el("unifiedTableInfo").textContent = `إجمالي الخيول (${activeCat}): ${rows.length} | ★: ${todayLineupItems.length}`;
       }
       function renderAll() { renderLineup(); renderUnified(); }
@@ -775,7 +804,7 @@
       el("restoreMergeJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { mergeRowsPayload(obj.rows); syncTrainersFromLineup(); saveState("تم الدمج مع التوحيد.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
       el("restoreReplaceJsonBtn").addEventListener("click", () => { try { const obj = JSON.parse(el("backupJsonBox").value); if (Array.isArray(obj.rows)) { rows = obj.rows.filter(r => !isJunkHorseName(canonicalHorseName(r.name))); rows.forEach(r => { r.name = canonicalHorseName(r.name); r.entries = dedupeAndSortHorseEntries(r.entries).entries; }); invalidateMaps(); syncTrainersFromLineup(); saveState("تم الاستبدال مع التوحيد.", false); renderAll(); } } catch (e) { setStatus("JSON غير صالح.", true); } });
       el("copyFullTableBtn").addEventListener("click", () => { const lines = []; rows.forEach(r => (r.entries || []).forEach(e => lines.push(e.rawLine || `${e.cheval} ${e.jockey} ${extractEntryTrainer(e, r)} ${e.placePartants} ${e.date} ${e.prix} ${e.distance} ${e.temps} ${e.ecart === "-" ? "" : e.ecart}`.trim()))); copyTextFast(lines.join("\n"), "السجل كاملاً"); });
-      el("copyLineupFullDataBtn").addEventListener("click", () => { const t = todayLineupItems.map(it => { const h = findHorseByKeySmart(it.key); if (!h) return `#${it.num} | ${it.name} | ${getJockeyDisplayLabel("-", it.jockey).text} | ${getTrainerDisplayLabel(null, null, it.trainer).text} | بلا سجل`; const st = getHorseStats(h, it.jockey, it.trainer); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.trainerRank.text} | ${st.daysSince.label} | avgGap:${st.gapInfo.avgLabel} | ${st.prixAvg.plain} | ${l.date || "-"} | ${l.ecart || "-"} | ${st.aiNote.plain}`; }).join("\n"); copyTextFast(t, "بيانات المشاركين"); });
+      el("copyLineupFullDataBtn").addEventListener("click", () => { const t = todayLineupItems.map(it => { const h = findHorseByKeySmart(it.key); if (!h) return `#${it.num} | ${it.name} | ${getJockeyDisplayLabel("-", it.jockey).text} | ${getTrainerDisplayLabel(null, null, it.trainer).text} | بلا سجل`; const st = getHorseStats(h, it.jockey, it.trainer); const l = (h.entries && h.entries[0]) || {}; return `#${it.num} | ${h.name} | ${st.jockeyRank.text} | ${st.trainerRank.text} | ${st.daysSince.label} | avgGap:${st.gapInfo.avgLabel} | ${st.prixAvg.plain} | avgSum:${st.prixGapAvg.text} | ${l.date || "-"} | ${l.ecart || "-"} | ${st.aiNote.plain}`; }).join("\n"); copyTextFast(t, "بيانات المشاركين"); });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
       el("savePageNowBtn").addEventListener("click", () => saveState("تم الحفظ الآن.", false));
       el("clearTableBtn").addEventListener("click", () => { if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return; rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll(); });
