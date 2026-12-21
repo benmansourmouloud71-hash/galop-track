@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.5)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.6)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -63,7 +63,7 @@
     .mt-chain { color: var(--accent); font-weight: 700; font-size: 11.5px; }
     .mt-sep { color: var(--gold); margin: 0 4px; font-weight: 900; }
 
-    /* v5.5: سلسلة النتائج + نجوم السعر الملونة + الفجوة تحت كل سباق */
+    /* v5.6: سلسلة النتائج + نجوم السعر (> 3800) + الفجوة تحت كل سباق */
     .results-chain { display: inline-flex; align-items: flex-start; gap: 6px; font-family: monospace; }
     .race-card { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.25; padding: 3px 5px; border-radius: 6px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(51, 65, 85, 0.65); }
     .race-pp { font-size: 11.5px; font-weight: 800; color: #f1f5f9; }
@@ -104,7 +104,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.5</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.6</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -140,7 +140,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.5)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v5.6)...</div>
     </div>
 
     <div class="box">
@@ -197,7 +197,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.5 — نجوم السعر الملوّنة + الفجوة تحت كل سباق + خط الفارس الحالي</span>
+        <span class="meta">v5.6 — نجوم السعر (&gt; 3800) + الفجوة تحت كل سباق + خط الفارس الحالي</span>
       </div>
 
       <div class="table-wrap">
@@ -574,9 +574,9 @@
         };
       }
 
-      // v5.5: نجوم ملونة حسب قيمة الجائزة من الأغلى (5★) إلى الأرخص (1★) + الفجوة تحت كل سباق
+      // v5.6: Prix 3800 وما تحت لا يحتاج نجمة
       function getPrixStars(prixNum, refMaxPrix) {
-        if (!prixNum || prixNum <= 0) return { count: 1, stars: "★", cls: "star-c1" };
+        if (!prixNum || prixNum <= 3800) return { count: 0, stars: "", cls: "" };
         const maxRef = Math.max(refMaxPrix || 0, globalMaxPrix || 0, prixNum);
         const ratio = prixNum / maxRef;
         if (ratio >= 0.90) return { count: 5, stars: "★★★★★", cls: "star-c5" };
@@ -598,10 +598,11 @@
           if (same) sameCount++;
           const prixNum = parseInt(cleanVal(e?.prix), 10) || 0;
           const st = getPrixStars(prixNum, horseMaxPrix);
+          const starsHtml = st.stars ? `<span class="race-stars ${st.cls}">${st.stars}</span>` : "";
           const gap = computeRaceCumulativeGap(e);
           const gapText = gap.label !== "-" ? `(${gap.label})` : "(-)";
           const titleAttr = `prix: ${prixNum || "-"} | jockey: ${e.jockey || "-"} | gap: ${gap.label}`;
-          return `<div class="race-card ${same ? "same-jockey-race" : ""}" title="${esc(titleAttr)}"><span class="race-pp">${esc(pp.text)}</span><span class="race-stars ${st.cls}">${st.stars}</span><span class="race-gap">${esc(gapText)}</span></div>`;
+          return `<div class="race-card ${same ? "same-jockey-race" : ""}" title="${esc(titleAttr)}"><span class="race-pp">${esc(pp.text)}</span>${starsHtml}<span class="race-gap">${esc(gapText)}</span></div>`;
         });
         return {
           html: `<div class="results-chain">${cards.join("")}</div>`,
@@ -609,7 +610,7 @@
             const pp = parsePlacePartants(e.placePartants).text;
             const st = getPrixStars(parseInt(cleanVal(e?.prix), 10) || 0, horseMaxPrix);
             const gap = computeRaceCumulativeGap(e).label;
-            return `${pp} ${st.stars} (${gap})`;
+            return st.stars ? `${pp} ${st.stars} (${gap})` : `${pp} (${gap})`;
           }).join(" | "),
           bestPlace,
           sameCount
@@ -740,7 +741,7 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.5</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.6</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -767,7 +768,7 @@
         updateTitles();
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.5.`, false);
+        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.6.`, false);
         const idbObj = await loadIdb(catId);
         if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
           mergeRowsPayload(idbObj.rows);
@@ -775,7 +776,7 @@
           syncTrainersFromLineup();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.5.`, false);
+          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.6.`, false);
         }
       }
       function compareNullableNum(a, b, asc) { const aOk = (a !== null && a !== undefined && isFinite(a)), bOk = (b !== null && b !== undefined && isFinite(b)); if (!aOk && !bOk) return 0; if (!aOk) return 1; if (!bOk) return -1; return (a - b) * (asc ? 1 : -1); }
