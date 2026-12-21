@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.0)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.2)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -60,8 +60,8 @@
     .trainer-rank-pill { color: var(--ok); font-weight: 800; }
     .jockey-samples { color: var(--muted); font-size: 10px; margin-left: 3px; }
     .prix-tag { color: var(--gold); font-weight: 800; }
-    .mt-chain { color: var(--accent); font-weight: 700; font-size: 11px; }
-    .mt-sep { color: var(--muted); margin: 0 3px; }
+    .mt-chain { color: var(--accent); font-weight: 700; font-size: 11.5px; }
+    .mt-sep { color: var(--gold); margin: 0 4px; font-weight: 900; }
     .ai-pill { display: inline-block; padding: 4px 9px; border-radius: 7px; font-weight: 700; font-size: 11px; max-width: 500px; white-space: normal; line-height: 1.45; direction: rtl; text-align: right; }
     .ai-top { background: rgba(52, 211, 153, 0.16); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.5); }
     .ai-mid { background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.5); }
@@ -88,7 +88,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.0</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.2</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -109,7 +109,7 @@
       <div class="top-grid">
         <div class="panel-card">
           <label class="card-label" for="todayDateInput">تاريخ اليوم (قبل المغادرة):</label>
-          <input id="todayDateInput" class="dist-input" type="text" placeholder="20/12/2026" />
+          <input id="todayDateInput" class="dist-input" type="text" placeholder="21/12/2026" />
           <div class="btns">
             <button type="button" id="setTodayNowBtn" class="btn">تحديث تاريخ اليوم</button>
           </div>
@@ -124,7 +124,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.0)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v5.2)...</div>
     </div>
 
     <div class="box">
@@ -166,6 +166,7 @@
         <h2 id="compareBoxTitle">2. جدول مقارنة المشاركين قبل المغادرة — AP جدول موحد</h2>
         <div class="table-inline-controls">
           <button type="button" id="arrowClassifyBtn" class="arrow-sort-btn">➔</button>
+          <button type="button" id="compareDiffArrowBtn" class="arrow-sort-btn" title="فرز حسب سهم التصنيف">⇅</button>
           <button type="button" id="refreshLineupBtn" class="btn primary">تحديث المقارنة</button>
           <button type="button" id="copyLineupFullDataBtn" class="btn ok">نسخ المشاركين ببياناتهم</button>
           <button type="button" id="copyLineupShortBtn" class="btn">نسخ مختصر</button>
@@ -180,7 +181,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.0 — إضافة تحليل صعوبة السباق + إصلاح المدربين %</span>
+        <span class="meta">v5.2 — سهم تصنيف سريع + AI Note + صعوبة السباق + المدربين %</span>
       </div>
 
       <div class="table-wrap">
@@ -198,6 +199,7 @@
         <h2 id="unifiedBoxTitle">3. AP جدول موحد (قاعدة البيانات الكاملة)</h2>
         <div class="table-inline-controls">
           <button type="button" id="tableStarSortBtn" class="arrow-sort-btn">★ ➔</button>
+          <button type="button" id="unifiedDiffArrowBtn" class="arrow-sort-btn" title="فرز حسب سهم التصنيف">⇅</button>
           <button type="button" id="tableClearStarBtn" class="btn warn">إلغاء ★</button>
           <span class="meta" id="unifiedTableInfo">إجمالي الخيول: 0</span>
         </div>
@@ -364,7 +366,6 @@
         return { text: `${place}/${partants}`, place, partants, losers: partants - place };
       }
 
-      // استخراج اسم المدرب من أي حقل متاح أو من rawLine
       function extractEntryTrainer(e, horse) {
         const direct = cleanVal(e?.trainer || e?.entraineur);
         if (direct !== "-") return direct;
@@ -476,42 +477,66 @@
         return `${mins}'${ss}"${String(cc >= 100 ? 99 : cc).padStart(2, "0")}`;
       }
       function shortDist(raw) { const s = cleanVal(raw).toLowerCase().replace(/m$/, ""); return s === "-" ? "-" : s; }
-      function shortHip(raw) { const s = cleanVal(raw).toLowerCase(); if (s === "-") return "-"; if (s.startsWith("cas")) return "casa"; if (s.startsWith("rab") || s === "rbt") return "rbt"; if (s.startsWith("mek")) return "mek"; if (s.startsWith("khe")) return "khe"; return s.slice(0, 4); }
+
       function computePrixTimeAvg(entries) {
-        const list = (Array.isArray(entries) ? entries : []).map(e => ({ e, prixNum: parseInt(cleanVal(e?.prix), 10) })).filter(x => !Number.isNaN(x.prixNum) && x.prixNum > 0);
+        const list = (Array.isArray(entries) ? entries : [])
+          .map(e => ({ e, prixNum: parseInt(cleanVal(e?.prix), 10) || 0, gap: computeRaceCumulativeGap(e) }))
+          .filter(x => x.prixNum > 0);
         if (!list.length) return { avgSec: null, topPrix: 0, html: "-", plain: "-" };
-        list.sort((a, b) => b.prixNum - a.prixNum);
-        const top = list.slice(0, Math.min(3, Math.max(1, Math.ceil(list.length / 2)))), topPrix = top[0].prixNum;
-        const parts = top.map(({ e, prixNum }) => { const sec = parseTimeToSeconds(e?.temps), cum = computeRaceCumulativeGap(e); const adjSec = (sec !== null && !cum.isFar && cum.lengths !== null && isFinite(cum.lengths)) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec; return `${prixNum} mt(${adjSec !== null ? formatSecondsToTime(adjSec) : "-" })/${shortDist(e?.distance)}/${shortHip(e?.hippodrome)}`; });
-        let sumAdj = 0, tCount = 0;
-        top.forEach(({ e }) => { const sec = parseTimeToSeconds(e?.temps), cum = computeRaceCumulativeGap(e); if (sec !== null) { sumAdj += (!cum.isFar && cum.lengths !== null && isFinite(cum.lengths)) ? (sec - cum.lengths * K_SEC_PER_LENGTH) : sec; tCount++; } });
-        return { avgSec: tCount ? sumAdj / tCount : null, topPrix, html: `<span class="mt-chain">${parts.map(esc).join('<span class="mt-sep">|</span>')}</span>`, plain: parts.join(" | ") };
+
+        const groupsMap = new Map();
+        list.forEach(({ e, prixNum, gap }) => {
+          const g = groupsMap.get(prixNum) || { prixNum, count: 0, gapSum: 0, gapCount: 0, secSum: 0, secCount: 0 };
+          g.count += 1;
+          if (gap.lengths !== null && isFinite(gap.lengths)) { g.gapSum += gap.lengths; g.gapCount += 1; }
+          const sec = parseTimeToSeconds(e?.temps);
+          if (sec !== null) {
+            const adjSec = (!gap.isFar && gap.lengths !== null && isFinite(gap.lengths)) ? (sec - gap.lengths * K_SEC_PER_LENGTH) : sec;
+            g.secSum += adjSec; g.secCount += 1;
+          }
+          groupsMap.set(prixNum, g);
+        });
+
+        const groups = Array.from(groupsMap.values()).sort((a, b) => b.prixNum - a.prixNum);
+        const topPrix = groups[0].prixNum;
+        const avgGaps = groups.filter(g => g.gapCount > 0).map(g => g.gapSum / g.gapCount);
+        const minAvgGap = avgGaps.length ? Math.min(...avgGaps) : null;
+
+        const htmlParts = [], plainParts = [];
+        groups.forEach(g => {
+          const avgGap = g.gapCount > 0 ? (g.gapSum / g.gapCount) : null;
+          const avgFmt = avgGap !== null ? (Number.isInteger(avgGap) ? String(avgGap) : avgGap.toFixed(1).replace(/\.0$/, "")) : "-";
+          const isMin = minAvgGap !== null && avgGap !== null && Math.abs(avgGap - minAvgGap) < 0.001;
+          const gapHtml = isMin ? `<span class="min-gap-hl">(${esc(avgFmt)})</span>` : `(${esc(avgFmt)})`;
+          htmlParts.push(`${g.prixNum}/${g.count}${gapHtml}`);
+          plainParts.push(`${g.prixNum}/${g.count}(${avgFmt})`);
+        });
+
+        const topGroup = groups[0];
+        return {
+          avgSec: topGroup.secCount ? (topGroup.secSum / topGroup.secCount) : null,
+          topPrix,
+          html: `<span class="mt-chain">${htmlParts.join('<span class="mt-sep">.</span>')}</span>`,
+          plain: plainParts.join(".")
+        };
       }
 
-      // إضافة تحليل صعوبة السباق القادم مع سهم التصنيف (دون تبديل AI Note)
       function computeRaceDifficultyForecast(entries, aiScore, daysSince, gapInfo) {
         const list = Array.isArray(entries) ? entries : [];
-        if (!list.length) return { level: 3, arrow: "→", text: "متوسط (بلا سجل)" };
+        if (!list.length) return { level: 3, arrow: "→", text: "سباق متوسط (بلا سجل)" };
         const sorted = list.slice().sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));
         const priced = list.map(e => parseInt(cleanVal(e?.prix), 10) || 0).filter(v => v > 0);
-        const maxPrix = priced.length ? Math.max(...priced) : 0;
-        const lastPrix = parseInt(cleanVal(sorted[0]?.prix), 10) || 0;
-        let easeScore = 50; // أعلى = أسهل، أقل = أصعب
-        if (aiScore >= 75) easeScore += 20;
-        else if (aiScore >= 62) easeScore += 10;
-        else if (aiScore < 45) easeScore -= 18;
+        const maxPrix = priced.length ? Math.max(...priced) : 0, lastPrix = parseInt(cleanVal(sorted[0]?.prix), 10) || 0;
+        let easeScore = 50;
+        if (aiScore >= 75) easeScore += 20; else if (aiScore >= 62) easeScore += 10; else if (aiScore < 45) easeScore -= 18;
         if (gapInfo && gapInfo.avgNum !== null && isFinite(gapInfo.avgNum)) {
-          if (gapInfo.avgNum <= 2.5) easeScore += 14;
-          else if (gapInfo.avgNum <= 5.5) easeScore += 6;
-          else if (gapInfo.avgNum > 10) easeScore -= 16;
+          if (gapInfo.avgNum <= 2.5) easeScore += 14; else if (gapInfo.avgNum <= 5.5) easeScore += 6; else if (gapInfo.avgNum > 10) easeScore -= 16;
         }
         if (maxPrix > 0 && lastPrix > 0) {
-          if (lastPrix < maxPrix * 0.72) easeScore += 10; // نزول لجائزة أسهل
-          else if (lastPrix >= maxPrix * 0.98) easeScore -= 8; // سقف عالٍ
+          if (lastPrix < maxPrix * 0.72) easeScore += 10; else if (lastPrix >= maxPrix * 0.98) easeScore -= 8;
         }
         if (daysSince && daysSince.days !== null) {
-          if (daysSince.days > 150) easeScore -= 10;
-          else if (daysSince.days >= 14 && daysSince.days <= 60) easeScore += 5;
+          if (daysSince.days > 150) easeScore -= 10; else if (daysSince.days >= 14 && daysSince.days <= 60) easeScore += 5;
         }
         if (easeScore >= 78) return { level: 5, arrow: "↑", text: "سباق سهل جداً" };
         if (easeScore >= 63) return { level: 4, arrow: "↗", text: "سباق سهل" };
@@ -562,6 +587,7 @@
         const minGap = numericGaps.length ? Math.min(...numericGaps) : null;
         return `<span class="ecart-pool">${gaps.map(g => { const isMin = minGap !== null && g.lengths !== null && Math.abs(g.lengths - minGap) < 0.001; return isMin ? `<span class="min-gap-hl">${esc(g.label)}</span>` : esc(g.label); }).join('<span class="ecart-sep">/</span>')}</span>`;
       }
+
       function parseRaceLine(line) {
         const rawLine = String(line || "").trim(); if (!rawLine) return null;
         const s = cleanVal(rawLine), ppMatch = s.match(/\b(\d{1,2}\s*\/\s*\d{1,2})\b/), dateMatch = s.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/), prixMatch = s.match(/\b(\d{3,6})\b/), hipMatch = s.match(/\b([A-Z]{2,5})\b/), distMatch = s.match(/\b(\d{3,4}m)\b/i), timeMatch = s.match(/(\d+'\d{2}"\d{2}|\d{1,2}:\d{2}[.,]\d{1,2})/);
@@ -617,12 +643,16 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.0</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.2</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
         document.querySelectorAll(".cat-tab").forEach(b => b.classList.toggle("active", b.dataset.cat === activeCat));
         const arrow = lineupReverseOrder ? "←" : "➔"; el("arrowClassifyBtn").textContent = arrow; el("tableStarSortBtn").textContent = "★ " + arrow;
+        const cmpDiffArrow = lineupSortField === "diff" ? (lineupSortAsc ? "↑" : "↓") : "⇅";
+        const uniDiffArrow = sortMode === "diff" ? (sortAsc ? "↑" : "↓") : "⇅";
+        if (el("compareDiffArrowBtn")) el("compareDiffArrowBtn").textContent = cmpDiffArrow;
+        if (el("unifiedDiffArrowBtn")) el("unifiedDiffArrowBtn").textContent = uniDiffArrow;
       }
       async function loadCategory(catId) {
         activeCat = catId; updateTitles(); currentPage = 1; searchQuery = ""; el("unifiedSearchInput").value = "";
@@ -637,9 +667,10 @@
         lineupSortAsc = primaryLocal ? !!primaryLocal.lineupSortAsc : false;
         sortMode = (primaryLocal && primaryLocal.sortMode) || "date"; sortAsc = !!(primaryLocal && primaryLocal.sortAsc);
         todayDateStr = (primaryLocal && primaryLocal.todayDateStr) || getCurrentDate(); el("todayDateInput").value = todayDateStr;
+        updateTitles();
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.0.`, false);
+        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.2.`, false);
         const idbObj = await loadIdb(catId);
         if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
           mergeRowsPayload(idbObj.rows);
@@ -647,7 +678,7 @@
           syncTrainersFromLineup();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.0.`, false);
+          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.2.`, false);
         }
       }
       function compareNullableNum(a, b, asc) { const aOk = (a !== null && a !== undefined && isFinite(a)), bOk = (b !== null && b !== undefined && isFinite(b)); if (!aOk && !bOk) return 0; if (!aOk) return 1; if (!bOk) return -1; return (a - b) * (asc ? 1 : -1); }
@@ -711,10 +742,24 @@
       el("lineupParticipantsHead").addEventListener("click", e => { const sTh = e.target.closest("th[data-lineup-sort]"); if (!sTh) return; const field = sTh.dataset.lineupSort; if (lineupSortField === field) lineupSortAsc = !lineupSortAsc; else { lineupSortField = field; lineupSortAsc = (field === "days" || field === "avgGap"); } updateTitles(); saveState(`تم فرز المشاركين (${field}).`, false); renderLineup(); });
       function flipOrder() { lineupReverseOrder = !lineupReverseOrder; updateTitles(); saveState(null, false); renderAll(); }
       el("arrowClassifyBtn").addEventListener("click", flipOrder); el("tableStarSortBtn").addEventListener("click", flipOrder);
+      el("compareDiffArrowBtn").addEventListener("click", () => {
+        if (lineupSortField === "diff") lineupSortAsc = !lineupSortAsc;
+        else { lineupSortField = "diff"; lineupSortAsc = false; }
+        updateTitles();
+        saveState(`تم الفرز بسهم التصنيف (${lineupSortAsc ? "↑" : "↓"}).`, false);
+        renderLineup();
+      });
+      el("unifiedDiffArrowBtn").addEventListener("click", () => {
+        if (sortMode === "diff") sortAsc = !sortAsc;
+        else { sortMode = "diff"; sortAsc = false; }
+        updateTitles();
+        renderUnified();
+        setStatus(`تم فرز الجدول الموحد بسهم التصنيف (${sortAsc ? "↑" : "↓"}).`, false);
+      });
       function clearLineup() { lineupTextStr = ""; todayLineupItems = []; el("todayLineupInput").value = ""; lineupReverseOrder = false; saveState("تم مسح المشاركين.", false); renderAll(); }
       el("clearLineupBtn").addEventListener("click", clearLineup); el("tableClearStarBtn").addEventListener("click", clearLineup);
       el("sortPlaceBestBtn").addEventListener("click", () => { sortMode = "avgGap"; sortAsc = true; renderUnified(); setStatus("تم الفرز حسب متوسط الفجوة.", false); });
-      el("unifiedTableHead").addEventListener("click", e => { const th = e.target.closest("th[data-col]"); if (!th || document.activeElement === th) return; const mode = th.dataset.col; sortAsc = (sortMode === mode) ? !sortAsc : (mode === "cum" || mode === "avgGap" || mode === "days" || mode === "diff"); sortMode = mode; renderUnified(); });
+      el("unifiedTableHead").addEventListener("click", e => { const th = e.target.closest("th[data-col]"); if (!th || document.activeElement === th) return; const mode = th.dataset.col; sortAsc = (sortMode === mode) ? !sortAsc : (mode === "cum" || mode === "avgGap" || mode === "days" || mode === "diff"); sortMode = mode; updateTitles(); renderUnified(); });
       el("lineupParticipantsBody").addEventListener("click", e => { const b = e.target.closest("button[data-part-toggle]"); if (!b) return; const id = b.dataset.partToggle; if (openParticipantLogIds[id]) delete openParticipantLogIds[id]; else openParticipantLogIds[id] = true; renderLineup(); });
       el("unifiedTableBody").addEventListener("click", e => { const b = e.target.closest("button[data-toggle-id]"); if (!b) return; const id = b.dataset.toggleId; if (openLogIds[id]) delete openLogIds[id]; else openLogIds[id] = true; renderUnified(); });
       el("unifiedSearchInput").addEventListener("input", () => { searchQuery = el("unifiedSearchInput").value; currentPage = 1; renderUnified(); });
