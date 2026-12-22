@@ -136,7 +136,7 @@
       <div class="top-grid">
         <div class="panel-card">
           <label class="card-label" for="todayDateInput">تاريخ اليوم (قبل المغادرة):</label>
-          <input id="todayDateInput" class="dist-input" type="text" placeholder="21/12/2026" />
+          <input id="todayDateInput" class="dist-input" type="text" placeholder="22/12/2026" />
           <div class="btns">
             <button type="button" id="setTodayNowBtn" class="btn">تحديث تاريخ اليوم</button>
           </div>
@@ -160,7 +160,7 @@
         <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
       </div>
 
-      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر أو كتل سباقات الخيول المغربية هنا..."></textarea>
+      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا... مثال: ZOHAL FAL A.ABOUHAYANE S. BOUHAYANE A. 1/16 12/12/26 7253 SET 1400m 1'29&quot;26"></textarea>
 
       <div class="btns">
         <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
@@ -309,7 +309,7 @@
         return String(raw || "")
           .replace(/\uFFFC/g, " ")
           .replace(/\{[^}]*\}/g, " ")
-          .replace(/\((?:Aus|Oe| œ | œ\.)\)/gi, " ")
+          .replace(/\((?:Aus|Oe|œ)\)/gi, " ")
           .replace(/\s+/g, " ")
           .trim();
       }
@@ -847,11 +847,11 @@
         return `<span class="ecart-pool">${gaps.map(g => { const isMin = minGap !== null && g.lengths !== null && Math.abs(g.lengths - minGap) < 0.001; return isMin ? `<span class="min-gap-hl">${esc(g.label)}</span>` : esc(g.label); }).join('<span class="ecart-sep">/</span>')}</span>`;
       }
 
-      function parseRaceLine(line, ctx) {
+      function parseRaceLine(line) {
         const rawLine = String(line || "").replace(/\uFFFC/g, " ").trim();
         if (!rawLine) return null;
         const s = cleanVal(rawLine);
-        if (/^(?:cltchevalecarts|prix\s+|partants\b|\d{1,2}\s+(?:janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)\s+\d{4})/i.test(s)) return null;
+        if (/^(?:cltchevalecarts|prix\s+|partants\b)/i.test(s)) return null;
 
         const ppMatch = s.match(/\b(\d{1,2}\s*\/\s*\d{1,2})\b/);
         const dateMatch = s.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\b/);
@@ -860,74 +860,40 @@
         const distMatch = s.match(/\b(\d{3,4}m)\b/i);
         const timeMatch = s.match(/(\d+'\d{2}"\d{2}|\d{1,2}:\d{2}[.,]\d{1,2})/);
 
-        if (ctx && ctx.raceMeta) {
-          const mRunner = s.match(/^(\d{1,2})([A-ZÀ-ÿ][A-ZÀ-ÿ0-9\s'\-\.\{\}\(\)]+?)(MR\s+[A-ZÀ-ÿ'\-\.\s]+?|[A-Z]\.[A-ZÀ-ÿ'\-\.\s]+?)(MR\s+[A-ZÀ-ÿ'\-\.\s]+|EL\s+[A-ZÀ-ÿ'\-\.\s]+|MLLE\s+[A-ZÀ-ÿ'\-\.\s]+|MME\s+[A-ZÀ-ÿ'\-\.\s]+|[A-ZÀ-ÿ'\-\.\s]+?)(\d{2,3}(?:[.,]\d)?)(?:\s+\d{3,4})?\s*(\d{1,2}(?:[.,]\d)?)?$/i);
-          if (mRunner) {
-            const placeNum = parseInt(mRunner[1], 10);
-            const placePartants = ctx.raceMeta.partants ? `${placeNum}/${ctx.raceMeta.partants}` : `${placeNum}`;
-            const horseClean = canonicalHorseName(mRunner[2]);
-            if (isJunkHorseName(horseClean)) return null;
-            const jockeyClean = cleanVal(mRunner[3].replace(/^MR\s+/i, "").replace(/\s*\(\d+\)\s*$/, ""));
-            const trainerClean = cleanVal(mRunner[4].replace(/^MR\s+/i, ""));
-            const gapToken = (ctx.raceMeta.ecarts && ctx.raceMeta.ecarts[placeNum - 1]) ? ctx.raceMeta.ecarts[placeNum - 1] : "-";
-            return {
-              cheval: horseClean,
-              jockey: jockeyClean,
-              trainer: trainerClean,
-              placePartants,
-              date: ctx.raceMeta.date || "-",
-              prix: ctx.raceMeta.prix || "-",
-              hippodrome: ctx.raceMeta.hippodrome || "-",
-              distance: ctx.raceMeta.distance || "-",
-              temps: ctx.raceMeta.temps || "-",
-              ecart: placeNum === 1 ? "0" : gapToken,
-              rawLine
-            };
-          }
-        }
+        if (!ppMatch || !dateMatch || !distMatch || !timeMatch) return null;
 
-        if (!ppMatch && !dateMatch && !distMatch && !timeMatch) return null;
-        const beforePP = ppMatch ? s.slice(0, ppMatch.index).trim() : s, { cheval, jockey, trainer } = splitHorseJockeyTrainer(stripHorseDecorations(beforePP));
+        const beforePP = s.slice(0, ppMatch.index).trim();
+        const { cheval, jockey, trainer } = splitHorseJockeyTrainer(stripHorseDecorations(beforePP));
         if (isJunkHorseName(cheval)) return null;
-        const ecart = timeMatch ? cleanVal(s.slice(timeMatch.index + timeMatch[0].length).trim()) : "-";
-        return { cheval, jockey, trainer, placePartants: ppMatch ? ppMatch[1].replace(/\s+/g, "") : "-", date: dateMatch ? normalizeFrenchDate(dateMatch[1]) : "-", prix: prixMatch ? prixMatch[1] : "-", hippodrome: hipMatch ? hipMatch[1] : "-", distance: distMatch ? distMatch[1] : "-", temps: timeMatch ? timeMatch[1] : "-", ecart: ecart || "-", rawLine };
+
+        const ecart = cleanVal(s.slice(timeMatch.index + timeMatch[0].length).trim());
+
+        return {
+          cheval,
+          jockey,
+          trainer,
+          placePartants: ppMatch[1].replace(/\s+/g, ""),
+          date: normalizeFrenchDate(dateMatch[1]),
+          prix: prixMatch ? prixMatch[1] : "-",
+          hippodrome: hipMatch ? hipMatch[1] : "-",
+          distance: distMatch[1],
+          temps: timeMatch[1],
+          ecart: ecart || "-",
+          rawLine
+        };
       }
 
       function parseInputLines(rawText) {
         const out = [];
-        const lines = String(rawText || "").replace(/\uFFFC/g, " ").split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-        let raceMeta = { date: "-", hippodrome: "-", prix: "-", distance: "-", partants: null, temps: "-", ecarts: [] };
-
-        lines.forEach(line => {
-          const headDate = line.match(/\b(\d{1,2}\s+(?:JANVIER|FEVRIER|MARS|AVRIL|MAI|JUIN|JUILLET|AOUT|SEPTEMBRE|OCTOBRE|NOVEMBRE|DECEMBRE)\s+\d{4})-MAR-([A-Z\s]+)\b/i);
-          if (headDate) {
-            raceMeta = {
-              date: normalizeFrenchDate(headDate[0]),
-              hippodrome: cleanVal(headDate[2]).replace(/\s+/g, "_"),
-              prix: "-",
-              distance: "-",
-              partants: null,
-              temps: "-",
-              ecarts: []
-            };
-            return;
-          }
-          const prixLine = line.match(/^PRIX\s+[^\-]+-(\d{3,6})-.*?\b(\d{3,4}m)\b/i);
-          if (prixLine) {
-            raceMeta.prix = prixLine[1];
-            raceMeta.distance = prixLine[2];
-            return;
-          }
-          const partLine = line.match(/^(\d{1,2})\s+PARTANTS\s*-\s*([^\s\-]+)(?:\s*-\s*(.+))?$/i);
-          if (partLine) {
-            raceMeta.partants = parseInt(partLine[1], 10);
-            raceMeta.temps = cleanVal(partLine[2]);
-            raceMeta.ecarts = partLine[3] ? partLine[3].split(/\s*-\s*/).map(x => x.trim()) : [];
-            return;
-          }
-          const p = parseRaceLine(line, { raceMeta });
-          if (p) out.push(p);
-        });
+        String(rawText || "")
+          .replace(/\uFFFC/g, " ")
+          .split(/\r?\n/)
+          .map(s => s.trim())
+          .filter(Boolean)
+          .forEach(line => {
+            const p = parseRaceLine(line);
+            if (p) out.push(p);
+          });
         return out;
       }
 
@@ -1122,7 +1088,7 @@
         if (!parsed.length) return setStatus("لم يتم العثور على سطور سباقات صالحة.", true);
         const st = mergeEntries(parsed);
         if (clearAfter) el("pipeTextInput").value = "";
-        saveState(`تمت معالجة ${rawLines.length} سطر (استخراج ${parsed.length} سباق، إضافة ${st.addedHorses} حصان، حذف ${st.dedupedRaces} مكرر) في ${activeCat}.`, false);
+        saveState(`تمت معالجة ${rawLines.length} سطر (إضافة ${st.addedHorses} حصان، حذف ${st.dedupedRaces} مكرر) في ${activeCat}.`, false);
         renderAll();
       }
       el("cleanJunkHorsesBtn").addEventListener("click", () => { const before = rows.length; rows = rows.filter(r => !isJunkHorseName(r.name)); invalidateMaps(); saveState(`تم تنظيف ${before - rows.length} صف وهمي. المتبقي: ${rows.length} حصان.`, false); renderAll(); });
