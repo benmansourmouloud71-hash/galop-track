@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.7)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.8)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -115,7 +115,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.7</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.8</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -151,7 +151,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.7)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v5.8)...</div>
     </div>
 
     <div class="box">
@@ -160,7 +160,7 @@
         <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
       </div>
 
-      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا... مثال: ZOHAL FAL A.ABOUHAYANE S. BOUHAYANE A. 1/16 12/12/26 7253 SET 1400m 1'29&quot;26"></textarea>
+      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا (يدعم الأسطر المكسورة تلقائياً)... مثال: ZOHAL FAL A.ABOUHAYANE S. BOUHAYANE A. 1/16 12/12/26 7253 SET 1400m 1'29&quot;26"></textarea>
 
       <div class="btns">
         <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
@@ -209,7 +209,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.7 — مواجهات مباشرة H2H وأسهم التفوق والفجوة الملونة</span>
+        <span class="meta">v5.8 — مواجهات مباشرة H2H وأسهم التفوق والفجوة الملونة</span>
       </div>
 
       <div class="table-wrap">
@@ -884,16 +884,36 @@
       }
 
       function parseInputLines(rawText) {
-        const out = [];
-        String(rawText || "")
+        const rawLines = String(rawText || "")
           .replace(/\uFFFC/g, " ")
           .split(/\r?\n/)
           .map(s => s.trim())
-          .filter(Boolean)
-          .forEach(line => {
-            const p = parseRaceLine(line);
-            if (p) out.push(p);
-          });
+          .filter(Boolean);
+
+        const mergedLines = [];
+        const hasRaceStart = s =>
+          /\b\d{1,2}\s*\/\s*\d{1,2}\b/.test(s) &&
+          /\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/.test(s);
+
+        rawLines.forEach(line => {
+          const prev = mergedLines[mergedLines.length - 1];
+          const prevComplete = prev &&
+            hasRaceStart(prev) &&
+            /\b\d{3,4}m\b/i.test(prev) &&
+            /(\d+'\d{2}"\d{2}|\d{1,2}:\d{2}[.,]\d{1,2})/.test(prev);
+
+          if (!prev || prevComplete || (hasRaceStart(line) && !/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/.test(prev))) {
+            mergedLines.push(line);
+          } else {
+            mergedLines[mergedLines.length - 1] = `${prev} ${line}`.replace(/\s+/g, " ").trim();
+          }
+        });
+
+        const out = [];
+        mergedLines.forEach(line => {
+          const p = parseRaceLine(line);
+          if (p) out.push(p);
+        });
         return out;
       }
 
@@ -944,7 +964,7 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.7</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.8</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -972,7 +992,7 @@
           updateTitles();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-          renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.7.`, false);
+          renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.8.`, false);
           const idbObj = await loadIdb(catId);
           if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
             mergeRowsPayload(idbObj.rows);
@@ -980,7 +1000,7 @@
             syncTrainersFromLineup();
             el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
             el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-            renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.7.`, false);
+            renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.8.`, false);
           } else {
             setStatus(`جاهز — ${getCatMeta(catId).title} (${rows.length} حصان).`, false);
           }
