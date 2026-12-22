@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.8)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.9)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -115,7 +115,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.8</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.9</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -151,7 +151,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.8)...</div>
+      <div class="msg" id="statusBar">جاري التحميل (v5.9)...</div>
     </div>
 
     <div class="box">
@@ -209,7 +209,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:8px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.8 — مواجهات مباشرة H2H وأسهم التفوق والفجوة الملونة</span>
+        <span class="meta">v5.9 — مواجهات مباشرة H2H وأسهم التفوق والفجوة الملونة</span>
       </div>
 
       <div class="table-wrap">
@@ -359,7 +359,16 @@
         return `${y}-${String(parseInt(m[2],10)).padStart(2,"0")}-${String(parseInt(m[1],10)).padStart(2,"0")}`;
       }
       function raceStrictSig(e) {
-        return [normalizeDateKey(e?.date), normKey(e?.prix), normKey(e?.hippodrome), normKey(String(e?.distance || "").toLowerCase().replace(/m$/, "")), normKey(String(e?.placePartants || "").replace(/\s+/g, "")), normKey(e?.temps), normKey(e?.ecart)].join("|");
+        return [
+          normKey(e?.cheval),
+          normalizeDateKey(e?.date),
+          normKey(e?.prix),
+          normKey(e?.hippodrome),
+          normKey(String(e?.distance || "").toLowerCase().replace(/m$/, "")),
+          normKey(String(e?.placePartants || "").replace(/\s+/g, "")),
+          normKey(e?.temps),
+          normKey(e?.ecart)
+        ].join("|");
       }
       function entryCompletenessScore(e) {
         const fields = ["date", "prix", "hippodrome", "distance", "placePartants", "temps", "ecart", "jockey", "trainer"];
@@ -945,9 +954,37 @@
       function syncTrainersFromLineup() { let changed = false; todayLineupItems.forEach(it => { const tName = cleanVal(it?.trainer); if (tName === "-") return; const h = findHorseByKeySmart(it.key); if (h && cleanVal(h.trainer) !== tName) { h.trainer = tName; changed = true; } }); if (changed) rebuildRankMaps(); }
       function mergeEntries(entries) {
         invalidateMaps(); let addedHorses = 0, addedRaces = 0, dedupedRaces = 0; const touched = new Set();
-        entries.forEach((entry, i) => { const cname = canonicalHorseName(entry.cheval); if (isJunkHorseName(cname)) return; entry.cheval = cname; const k = normKey(cname); if (!k) return; const eTrainer = cleanVal(entry.trainer); let existing = findHorseByKeySmart(k); if (!existing) { existing = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: cname, entries: [entry], note: "-", trainer: eTrainer }; rows.push(existing); horseByKeyMap.set(k, existing); addedHorses++; addedRaces++; touched.add(existing); } else { if (eTrainer !== "-" && cleanVal(existing.trainer) === "-") existing.trainer = eTrainer; existing.entries = Array.isArray(existing.entries) ? existing.entries : []; existing.entries.push(entry); addedRaces++; touched.add(existing); } });
-        touched.forEach(h => { const res = dedupeAndSortHorseEntries(h.entries); h.entries = res.entries; dedupedRaces += res.removed; });
-        invalidateMaps(); return { addedHorses, addedRaces, dedupedRaces };
+        entries.forEach((entry, i) => {
+          const cname = canonicalHorseName(entry.cheval);
+          if (isJunkHorseName(cname)) return;
+          entry.cheval = cname;
+          const k = normKey(cname);
+          if (!k) return;
+          const eTrainer = cleanVal(entry.trainer);
+          let existing = findHorseByKeySmart(k);
+          if (!existing) {
+            existing = { id: "ma_" + activeCat + "_" + Date.now() + "_" + i, name: cname, entries: [entry], note: "-", trainer: eTrainer };
+            rows.push(existing);
+            horseByKeyMap.set(k, existing);
+            addedHorses++;
+            addedRaces++;
+            touched.add(existing);
+          } else {
+            if (eTrainer !== "-" && cleanVal(existing.trainer) === "-") existing.trainer = eTrainer;
+            existing.entries = Array.isArray(existing.entries) ? existing.entries : [];
+            const beforeLen = existing.entries.length;
+            existing.entries.push(entry);
+            const res = dedupeAndSortHorseEntries(existing.entries);
+            const removedNow = (beforeLen + 1) - res.entries.length;
+            existing.entries = res.entries;
+            dedupedRaces += removedNow;
+            if (removedNow === 0) addedRaces++;
+            touched.add(existing);
+          }
+        });
+        touched.forEach(h => { h.entries = dedupeAndSortHorseEntries(h.entries).entries; });
+        invalidateMaps();
+        return { addedHorses, addedRaces, dedupedRaces };
       }
       function mergeRowsPayload(payloadRows) {
         if (!Array.isArray(payloadRows)) return;
@@ -964,7 +1001,7 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.8</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.9</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -992,7 +1029,7 @@
           updateTitles();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-          renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.8.`, false);
+          renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.9.`, false);
           const idbObj = await loadIdb(catId);
           if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
             mergeRowsPayload(idbObj.rows);
@@ -1000,7 +1037,7 @@
             syncTrainersFromLineup();
             el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
             el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-            renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.8.`, false);
+            renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.9.`, false);
           } else {
             setStatus(`جاهز — ${getCatMeta(catId).title} (${rows.length} حصان).`, false);
           }
@@ -1108,7 +1145,7 @@
         if (!parsed.length) return setStatus("لم يتم العثور على سطور سباقات صالحة.", true);
         const st = mergeEntries(parsed);
         if (clearAfter) el("pipeTextInput").value = "";
-        saveState(`تمت معالجة ${rawLines.length} سطر (إضافة ${st.addedHorses} حصان، حذف ${st.dedupedRaces} مكرر) في ${activeCat}.`, false);
+        saveState(`تم تفكيك ${parsed.length} سباق من ${rawLines.length} سطر (إضافة ${st.addedHorses} حصان جديد، ${st.addedRaces} سباق مضاف، حذف ${st.dedupedRaces} مكرر) في ${activeCat}.`, false);
         renderAll();
       }
       el("cleanJunkHorsesBtn").addEventListener("click", () => { const before = rows.length; rows = rows.filter(r => !isJunkHorseName(r.name)); invalidateMaps(); saveState(`تم تنظيف ${before - rows.length} صف وهمي. المتبقي: ${rows.length} حصان.`, false); renderAll(); });
