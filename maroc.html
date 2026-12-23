@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC & Courses FR PDF -> Texte / Historique (v5)</title>
+  <title>SOREC & Courses FR PDF -> Texte / Historique (v6)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -83,7 +83,7 @@
 <body>
   <div class="container">
     <div class="card">
-      <h1>SOREC & Courses FR PDF → Texte / Historique (v5)</h1>
+      <h1>SOREC & Courses FR PDF → Texte / Historique (v6)</h1>
       <div class="row">
         <label class="btn" for="pdfInput">Importer PDF (SOREC / FR)</label>
         <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
@@ -95,7 +95,7 @@
         <label class="pill"><input type="checkbox" id="useOcrFallback" /> OCR si PDF sans texte</label>
         <span class="pill" id="statsPill">0 chevaux | 0 courses</span>
       </div>
-      <div id="statusBox" class="status">Prêt. Extraction propre + filtrage strict des en-têtes.</div>
+      <div id="statusBox" class="status">Prêt. Extraction stricte des lignes de course (SOREC & FR).</div>
     </div>
 
     <div class="grid-2">
@@ -164,17 +164,14 @@
   </div>
 
   <script type="module">
-    const STORAGE_KEY = "sorec_historique_db_v5";
+    const STORAGE_KEY = "sorec_historique_db_v6";
 
-    const FORBIDDEN_HORSE_KEYS = new Set([
-      "PN", "N", "P", "CM", "PVE", "PD", "PC", "PP", "PD KG", "PC KG", "PP KG",
-      "ETAT", "MOTIF", "PARTANT", "NON PARTANT", "CHEVAL", "DU CHEVAL", "SOREC",
-      "PROPRIETAIRE", "ENTRAINEUR", "JOCKEY", "NOUVEAU JOCKEY", "DIST ARRIV",
-      "DISTANCE A L ARRIVE", "CHEVAL PRELEVE", "N PMU", "PLACE", "CHANGEMENT MONTE",
-      "POIDS DECLARE", "POIDS CALCULE", "POIDS PORTE", "DEPARTEMENT TECHNIQUE",
-      "SOCIETE ROYALE POUR L ENCOURAGEMENT", "EDITE LE", "LEGENDE", "PAGE",
-      "DOTATION COURSE", "DISTANCE", "ENTREE", "POIDS DE BASE", "HEURE", "DATE COURSE",
-      "HIPPODROME", "ENCOL", "ENC", "CTE", "TETE", "NEZ", "LOIN", "DAI", "ARR", "RET"
+    const FORBIDDEN_KEYS = new Set([
+      "PN", "N", "P", "CM", "PVE", "PD", "PC", "PP", "ETAT", "MOTIF",
+      "PARTANT", "NON PARTANT", "CHEVAL", "SOREC", "PROPRIETAIRE",
+      "ENTRAINEUR", "JOCKEY", "NOUVEAU JOCKEY", "DIST ARRIV", "LEGENDE",
+      "PAGE", "EDITE LE", "DOTATION COURSE", "DISTANCE", "ENTREE", "HEURE",
+      "DATE COURSE", "HIPPODROME", "ENCOL", "ENC", "CTE", "LOIN", "DAI", "ARR", "RET"
     ]);
 
     const state = { horses: loadDb(), pdfjs: null, tesseract: null };
@@ -226,18 +223,6 @@
         .trim();
     }
 
-    function isValidHorseName(name) {
-      const clean = String(name || "").replace(/\s+/g, " ").trim();
-      const key = normKey(clean);
-      if (!clean || key.length < 3 || key.length > 35) return false;
-      if (FORBIDDEN_HORSE_KEYS.has(key)) return false;
-      if (/^\d+(\s*L)?$/i.test(clean)) return false;
-      if (/^(ENCOL|LOIN|NP|DAI|ARR|RET|\d+\/\d+)$/i.test(clean)) return false;
-      if (/\b(KG|DH|PMU|EURO|EUR|PRIX|COURSE|HIPPODROME|DATE|HEURE|PAGE|EDITE)\b/i.test(key)) return false;
-      if (!/[A-ZÀ-ÿ]{3,}/.test(clean)) return false;
-      return true;
-    }
-
     function parseGapExpr(expr, postPart = "") {
       const s = String(expr || "").trim().toUpperCase();
       if (!s || s === "0" || s === "1ER" || /^1\//.test(postPart)) return 0;
@@ -262,12 +247,13 @@
     }
 
     function parseHeaderMeta(text) {
-      const compact = String(text || "").replace(/\s+/g, " ");
-      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\-]+(?:\s+[A-ZÀ-ÿ\-]+)?)(?=\s+(?:SOREC|Date|Heure|Soci[eè]t[eé]|\d{4}-)|$)/i);
+      const compact = String(text || "").replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ");
+      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\-]+(?:\s+[A-ZÀ-ÿ\-]+)?)(?=\s+(?:SOREC|Date|Heure|Soci[eè]t[eé]|\d{4}-)|$)/i)
+        || compact.match(/\b(ANFA|KHEMISSET|CASABLANCA|RABAT|MEKNES|FES|MARRAKECH|EL JADIDA|SETTAT|VINCENNES|LONGCHAMP|CHANTILLY|DEAUVILLE|SAINT-CLOUD|AUTEUIL)\b/i);
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i) || compact.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
       const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
       const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
-      const prixM = compact.match(/\b(\d{3,5})\s*-\s*([A-ZÀ-ÿ0-9'’\- ]{2,40})/i)
+      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\-]{2,40}/i)
         || compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
 
       const dateStr = dateM ? (dateM[3] ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : dateM[1]) : "-";
@@ -283,27 +269,45 @@
       };
     }
 
+    function cleanHorseName(raw) {
+      const s = String(raw || "")
+        .replace(/^\d+\s+/, "")
+        .replace(/\b(Partant|Non\s*Partant|NP|DAI|ARR|RET)\b/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      const key = normKey(s);
+      if (!s || key.length < 2 || key.length > 32 || FORBIDDEN_KEYS.has(key)) return "";
+      if (/^\d+(\.\d+)?$/.test(s)) return "";
+      return s.toUpperCase();
+    }
+
     function parseSmartRaceText(text) {
       const meta = parseHeaderMeta(text);
       const rawLines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const rows = [];
+      const seen = new Set();
 
-      // 1) إذا كان النص بصيغة Compact مضبوطة (9 أعمدة مفصولة بـ |)
-      const compactRows = [];
+      // 1) صيغة Compact مضبوطة
       for (const line of rawLines) {
-        if (!line.includes("|")) continue;
+        if (!line.includes("|") || /\bPartant\b/i.test(line)) continue;
         const parts = line.split("|").map((s) => s.trim());
-        if (parts.length >= 4 && /^\d{2}\/\d{2}\/\d{4}$/.test(parts[0]) && isValidHorseName(parts[3])) {
-          const [date, hipp, prix, cheval, postPart, ecart, timeArr, jokey, entrain] = parts;
+        if (parts.length >= 4 && /^\d{2}\/\d{2}\/\d{4}$/.test(parts[0])) {
+          const [date, hipp, prix, chevalRaw, postPart, ecart, timeArr, jokey, entrain] = parts;
+          const cheval = cleanHorseName(chevalRaw);
+          if (!cheval) continue;
           const key = normKey(cheval);
           const dateIso = date.split("/").reverse().join("-");
-          compactRows.push({
-            name: cheval.toUpperCase(),
+          const uid = `TXT|${dateIso}|${normKey(hipp)}|${prix}|${key}`;
+          if (seen.has(uid)) continue;
+          seen.add(uid);
+          rows.push({
+            name: cheval,
             horse_key: key,
             race: {
-              race_uid: `TXT|${dateIso}|${normKey(hipp)}|${prix}|${compactRows.length + 1}|${key}`,
+              race_uid: uid,
               num: "-",
               prix: prix || "-",
-              cheval: cheval.toUpperCase(),
+              cheval,
               jokey: jokey || "-",
               entrain: entrain || "-",
               post_part: postPart || "-",
@@ -318,66 +322,76 @@
           });
         }
       }
-      if (compactRows.length) return compactRows;
+      if (rows.length) return rows;
 
-      // 2) تحليل ذكي لنص PDF المستخرج (SOREC / FR)
-      const rows = [];
-      const seen = new Set();
-      const gapsFound = [];
+      // 2) أسطر النتائج الفعلية (SOREC + PMU/FR) التي تحتوي Partant أو حالة وصول
+      const candidateLines = rawLines.filter((l) =>
+        /\b(Partant|Non\s*Partant|NP|DAI|ARR|RET)\b/i.test(l) &&
+        !/^(PN°|Etat|Motif|Proprietaire|Entraineur|Jockey)\b/i.test(l)
+      );
 
-      for (const line of rawLines) {
-        if (/^===\s*/.test(line)) continue;
+      const totalPartants = meta.partants || candidateLines.length || null;
+
+      for (const line of candidateLines) {
         const segs = line.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+        const stateIdx = segs.findIndex((s) => /^(Partant|Non\s*Partant|NP|DAI|ARR|RET)$/i.test(s));
+        if (stateIdx === -1) continue;
 
-        // جمع الفواصل (0, ENCOL, 3L, 15L, LOIN)
-        for (const s of segs) {
-          if (/^(0|ENCOL|ENC|CTE|LOIN|\d+(?:\s+\d+\/\d+)?L)$/i.test(s)) {
-            gapsFound.push(s.toUpperCase());
+        const left = segs.slice(0, stateIdx);
+        const right = segs.slice(stateIdx + 1);
+
+        // اسم الحصان عادةً آخر نص غير رقمي قبل Etat
+        let cheval = "";
+        for (let i = left.length - 1; i >= 0; i--) {
+          const cand = cleanHorseName(left[i]);
+          if (cand && !/^\d+$/.test(cand)) {
+            cheval = cand;
+            break;
           }
         }
+        if (!cheval) continue;
 
-        // البحث عن أسماء الخيول في الأجزاء التي تحتوي Partant أو أسماء خيول واضحة
-        const hasPartant = /\bPartant\b/i.test(line);
-        for (const s of segs) {
-          const candidate = s.replace(/^\d+\s+/, "").trim();
-          if (!isValidHorseName(candidate)) continue;
-          // استبعاد أسماء الأشخاص التي تحتوي غالباً على 3 كلمات أو أكثر في عمود المدرب/الجوكي إن لم يكن هناك Partant
-          const words = candidate.split(/\s+/);
-          if (!hasPartant && words.length > 3) continue;
-          if (!hasPartant && /\b(STUDIO|STUD|ASS|HARAS|ECURIE)\b/i.test(candidate)) continue;
-          // قبول الخيول التي تنتهي بـ FAL/GRINE/DE/DU أو تظهر في سطر Partant أو ضمن قائمة معروفة
-          const looksLikeHorse = hasPartant || /\b(FAL|GRINE|VAL|STAR|KING|QUEEN|LADY|BOY|GOLD|BLUE|RED|BLACK)\b/i.test(candidate) || words.length <= 2;
-          if (!looksLikeHorse) continue;
+        const key = normKey(cheval);
+        const uid = `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${key}`;
+        if (seen.has(uid)) continue;
+        seen.add(uid);
 
-          const key = normKey(candidate);
-          if (seen.has(key)) continue;
-          seen.add(key);
+        const rankNum = rows.length + 1;
+        const nums = left.filter((s) => /^\d{1,2}$/.test(s));
+        const numPmu = nums[nums.length - 1] || "-";
 
-          const rankNum = rows.length + 1;
-          const ecart = gapsFound[rankNum - 1] || (rankNum === 1 ? "0" : "-");
-          const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
+        const ecartSeg = right.find((s) => /^(0|ENCOL|ENC|CTE|LOIN|\d+(?:\s+\d+\/\d+)?L?)$/i.test(s));
+        const totalEcarts = ecartSeg ? ecartSeg.toUpperCase() : (rankNum === 1 ? "0" : "-");
+        const post_part = totalPartants ? `${rankNum}/${totalPartants}` : String(rankNum);
 
-          rows.push({
-            name: candidate.toUpperCase(),
-            horse_key: key,
-            race: {
-              race_uid: `PDF|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${rankNum}|${key}`,
-              num: "-",
-              prix: meta.prix,
-              cheval: candidate.toUpperCase(),
-              jokey: "-",
-              entrain: "-",
-              post_part,
-              total_ecarts: ecart,
-              gap_num: parseGapExpr(ecart, post_part),
-              time_arr: meta.time_arr,
-              date: meta.date,
-              date_iso: meta.date_iso,
-              hipp: meta.hipp,
-              race_code: meta.prix
-            }
-          });
-        }
+        const nameSegs = right.filter((s) =>
+          /^[A-ZÀ-ÿ'\- ]{3,}$/.test(s) &&
+          !/^(N|O|ENCOL|LOIN|FAL STUD)$/i.test(s) &&
+          !/\b(ASS|HARAS|ECURIE)\b/i.test(s)
+        );
+        const entrain = nameSegs[1] || nameSegs[0] || "-";
+        const jokey = nameSegs[2] || nameSegs[1] || nameSegs[0] || "-";
+
+        rows.push({
+          name: cheval,
+          horse_key: key,
+          race: {
+            race_uid: uid,
+            num: numPmu,
+            prix: meta.prix,
+            cheval,
+            jokey,
+            entrain,
+            post_part,
+            total_ecarts: totalEcarts,
+            gap_num: parseGapExpr(totalEcarts, post_part),
+            time_arr: meta.time_arr,
+            date: meta.date,
+            date_iso: meta.date_iso,
+            hipp: meta.hipp,
+            race_code: meta.prix
+          }
+        });
       }
 
       return rows;
@@ -538,7 +552,7 @@
       const rows = parseSmartRaceText(el.extractedText.value);
       const { added, skipped } = upsertRows(rows, el.forceReimport.checked);
       renderHistory();
-      setStatus(`Analyse intelligente: ${rows.length} chevaux, +${added} ajoutés, ${skipped} ignorés.`, added > 0 ? "ok" : "err");
+      setStatus(`Analyse stricte: ${rows.length} chevaux, +${added} ajoutés, ${skipped} ignorés.`, added > 0 ? "ok" : "err");
     });
     el.copyTextBtn.addEventListener("click", async () => {
       await navigator.clipboard?.writeText(el.extractedText.value || "");
