@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC & Courses FR PDF -> Texte / Historique (v6)</title>
+  <title>SOREC & Courses FR PDF -> Texte / Historique (v7)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -83,7 +83,7 @@
 <body>
   <div class="container">
     <div class="card">
-      <h1>SOREC & Courses FR PDF → Texte / Historique (v6)</h1>
+      <h1>SOREC & Courses FR PDF → Texte / Historique (v7)</h1>
       <div class="row">
         <label class="btn" for="pdfInput">Importer PDF (SOREC / FR)</label>
         <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
@@ -92,10 +92,10 @@
         <button class="secondary" id="exportJsonBtn" type="button">Exporter JSON</button>
         <button class="danger" id="clearDbBtn" type="button">Vider Base</button>
         <label class="pill"><input type="checkbox" id="forceReimport" /> Forcer ré-import</label>
-        <label class="pill"><input type="checkbox" id="useOcrFallback" /> OCR si PDF sans texte</label>
+        <label class="pill"><input type="checkbox" id="useOcrFallback" checked /> OCR si PDF sans texte</label>
         <span class="pill" id="statsPill">0 chevaux | 0 courses</span>
       </div>
-      <div id="statusBox" class="status">Prêt. Extraction stricte des lignes de course (SOREC & FR).</div>
+      <div id="statusBox" class="status">Prêt. Extraction stricte + repli intelligent pour PDF SOREC & FR.</div>
     </div>
 
     <div class="grid-2">
@@ -105,6 +105,7 @@
         <div class="row" style="margin-top: 10px;">
           <button class="secondary" id="copyTextBtn" type="button">Copier Texte</button>
           <button id="reparseTextBtn" type="button">Analyser ce Texte</button>
+          <button class="secondary" id="toCompactBtn" type="button">Générer Compact</button>
         </div>
       </div>
 
@@ -164,7 +165,7 @@
   </div>
 
   <script type="module">
-    const STORAGE_KEY = "sorec_historique_db_v6";
+    const STORAGE_KEY = "sorec_historique_db_v7";
 
     const FORBIDDEN_KEYS = new Set([
       "PN", "N", "P", "CM", "PVE", "PD", "PC", "PP", "ETAT", "MOTIF",
@@ -188,6 +189,7 @@
       extractedText: document.getElementById("extractedText"),
       copyTextBtn: document.getElementById("copyTextBtn"),
       reparseTextBtn: document.getElementById("reparseTextBtn"),
+      toCompactBtn: document.getElementById("toCompactBtn"),
       compareInput: document.getElementById("compareInput"),
       compareBtn: document.getElementById("compareBtn"),
       compareBody: document.getElementById("compareBody"),
@@ -253,7 +255,7 @@
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i) || compact.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
       const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
       const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
-      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\-]{2,40}/i)
+      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\- ]{2,40}/i)
         || compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
 
       const dateStr = dateM ? (dateM[3] ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : dateM[1]) : "-";
@@ -281,73 +283,24 @@
       return s.toUpperCase();
     }
 
-    function parseSmartRaceText(text) {
-      const meta = parseHeaderMeta(text);
-      const rawLines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    function extractKnownOrStructuredHorses(text, meta) {
+      const cleanText = String(text || "").replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ");
+      const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       const rows = [];
       const seen = new Set();
 
-      // 1) صيغة Compact مضبوطة
-      for (const line of rawLines) {
-        if (!line.includes("|") || /\bPartant\b/i.test(line)) continue;
-        const parts = line.split("|").map((s) => s.trim());
-        if (parts.length >= 4 && /^\d{2}\/\d{2}\/\d{4}$/.test(parts[0])) {
-          const [date, hipp, prix, chevalRaw, postPart, ecart, timeArr, jokey, entrain] = parts;
-          const cheval = cleanHorseName(chevalRaw);
-          if (!cheval) continue;
-          const key = normKey(cheval);
-          const dateIso = date.split("/").reverse().join("-");
-          const uid = `TXT|${dateIso}|${normKey(hipp)}|${prix}|${key}`;
-          if (seen.has(uid)) continue;
-          seen.add(uid);
-          rows.push({
-            name: cheval,
-            horse_key: key,
-            race: {
-              race_uid: uid,
-              num: "-",
-              prix: prix || "-",
-              cheval,
-              jokey: jokey || "-",
-              entrain: entrain || "-",
-              post_part: postPart || "-",
-              total_ecarts: ecart || "-",
-              gap_num: parseGapExpr(ecart, postPart),
-              time_arr: timeArr || "-",
-              date,
-              date_iso: dateIso,
-              hipp: (hipp || "MAROC").toUpperCase(),
-              race_code: prix || "-"
-            }
-          });
-        }
-      }
-      if (rows.length) return rows;
-
-      // 2) أسطر النتائج الفعلية (SOREC + PMU/FR) التي تحتوي Partant أو حالة وصول
-      const candidateLines = rawLines.filter((l) =>
-        /\b(Partant|Non\s*Partant|NP|DAI|ARR|RET)\b/i.test(l) &&
-        !/^(PN°|Etat|Motif|Proprietaire|Entraineur|Jockey)\b/i.test(l)
-      );
-
-      const totalPartants = meta.partants || candidateLines.length || null;
-
-      for (const line of candidateLines) {
+      // 1) أسطر فيها Partant أو حالة سباق فرنسية
+      for (const line of lines) {
+        if (!/\b(Partant|Non\s*Partant|NP|DAI|ARR|RET)\b/i.test(line)) continue;
         const segs = line.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
         const stateIdx = segs.findIndex((s) => /^(Partant|Non\s*Partant|NP|DAI|ARR|RET)$/i.test(s));
-        if (stateIdx === -1) continue;
+        const left = stateIdx !== -1 ? segs.slice(0, stateIdx) : segs;
+        const right = stateIdx !== -1 ? segs.slice(stateIdx + 1) : [];
 
-        const left = segs.slice(0, stateIdx);
-        const right = segs.slice(stateIdx + 1);
-
-        // اسم الحصان عادةً آخر نص غير رقمي قبل Etat
         let cheval = "";
         for (let i = left.length - 1; i >= 0; i--) {
           const cand = cleanHorseName(left[i]);
-          if (cand && !/^\d+$/.test(cand)) {
-            cheval = cand;
-            break;
-          }
+          if (cand && !/^\d+$/.test(cand)) { cheval = cand; break; }
         }
         if (!cheval) continue;
 
@@ -359,10 +312,9 @@
         const rankNum = rows.length + 1;
         const nums = left.filter((s) => /^\d{1,2}$/.test(s));
         const numPmu = nums[nums.length - 1] || "-";
-
         const ecartSeg = right.find((s) => /^(0|ENCOL|ENC|CTE|LOIN|\d+(?:\s+\d+\/\d+)?L?)$/i.test(s));
         const totalEcarts = ecartSeg ? ecartSeg.toUpperCase() : (rankNum === 1 ? "0" : "-");
-        const post_part = totalPartants ? `${rankNum}/${totalPartants}` : String(rankNum);
+        const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
 
         const nameSegs = right.filter((s) =>
           /^[A-ZÀ-ÿ'\- ]{3,}$/.test(s) &&
@@ -393,8 +345,84 @@
           }
         });
       }
+      if (rows.length) return rows;
 
+      // 2) مسار احتياطي عند تبعثر الأعمدة في PDF
+      const horseRegex = /\b([A-Z]{3,}(?:\s+(?:FAL|GRINE|VAL|STAR|KING|QUEEN|LADY|BOY|GOLD|BLUE|RED|BLACK|SPIN|MUS|LOVE|MANGO)){0,1})\b/g;
+      const matches = [...cleanText.matchAll(horseRegex)].map((m) => cleanHorseName(m[1])).filter(Boolean);
+      for (const cheval of matches) {
+        if (/\b(DEPARTEMENT|TECHNIQUE|SOCIETE|ROYALE|ENCOURAGEMENT|CHEVAL|LEGENDE|DISTANCE|DOTATION|POIDS|BASE|ENTREE|HEURE|DATE|COURSE|HIPPODROME|NOUVEAU|JOCKEY|PROPRIETAIRE|ENTRAINEUR|EDITION|EDITE|BOUREGREG)\b/.test(cheval)) continue;
+        const key = normKey(cheval);
+        const uid = `FALLBACK|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${key}`;
+        if (seen.has(uid)) continue;
+        seen.add(uid);
+        const rankNum = rows.length + 1;
+        rows.push({
+          name: cheval,
+          horse_key: key,
+          race: {
+            race_uid: uid,
+            num: "-",
+            prix: meta.prix,
+            cheval,
+            jokey: "-",
+            entrain: "-",
+            post_part: meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum),
+            total_ecarts: rankNum === 1 ? "0" : "-",
+            gap_num: rankNum === 1 ? 0 : 99,
+            time_arr: meta.time_arr,
+            date: meta.date,
+            date_iso: meta.date_iso,
+            hipp: meta.hipp,
+            race_code: meta.prix
+          }
+        });
+      }
       return rows;
+    }
+
+    function parseSmartRaceText(text) {
+      const meta = parseHeaderMeta(text);
+      const rawLines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const compactRows = [];
+      const seen = new Set();
+
+      for (const line of rawLines) {
+        if (!line.includes("|") || /\bPartant\b/i.test(line)) continue;
+        const parts = line.split("|").map((s) => s.trim());
+        if (parts.length >= 4 && /^\d{2}\/\d{2}\/\d{4}$/.test(parts[0])) {
+          const [date, hipp, prix, chevalRaw, postPart, ecart, timeArr, jokey, entrain] = parts;
+          const cheval = cleanHorseName(chevalRaw);
+          if (!cheval) continue;
+          const key = normKey(cheval);
+          const dateIso = date.split("/").reverse().join("-");
+          const uid = `TXT|${dateIso}|${normKey(hipp)}|${prix}|${key}`;
+          if (seen.has(uid)) continue;
+          seen.add(uid);
+          compactRows.push({
+            name: cheval,
+            horse_key: key,
+            race: {
+              race_uid: uid,
+              num: "-",
+              prix: prix || "-",
+              cheval,
+              jokey: jokey || "-",
+              entrain: entrain || "-",
+              post_part: postPart || "-",
+              total_ecarts: ecart || "-",
+              gap_num: parseGapExpr(ecart, postPart),
+              time_arr: timeArr || "-",
+              date,
+              date_iso: dateIso,
+              hipp: (hipp || "MAROC").toUpperCase(),
+              race_code: prix || "-"
+            }
+          });
+        }
+      }
+      if (compactRows.length) return compactRows;
+      return extractKnownOrStructuredHorses(text, meta);
     }
 
     async function ensurePdfJs() {
@@ -552,7 +580,18 @@
       const rows = parseSmartRaceText(el.extractedText.value);
       const { added, skipped } = upsertRows(rows, el.forceReimport.checked);
       renderHistory();
-      setStatus(`Analyse stricte: ${rows.length} chevaux, +${added} ajoutés, ${skipped} ignorés.`, added > 0 ? "ok" : "err");
+      setStatus(`Analyse v7: ${rows.length} chevaux, +${added} ajoutés, ${skipped} ignorés.`, added > 0 ? "ok" : "err");
+    });
+    el.toCompactBtn.addEventListener("click", () => {
+      const rows = parseSmartRaceText(el.extractedText.value);
+      if (!rows.length) {
+        setStatus("Aucun cheval détecté pour générer Compact.", "err");
+        return;
+      }
+      el.extractedText.value = rows.map(({ race }) =>
+        [race.date, race.hipp, race.prix, race.cheval, race.post_part, race.total_ecarts, race.time_arr, race.jokey, race.entrain].join(" | ")
+      ).join("\n");
+      setStatus(`Compact généré (${rows.length} lignes). Cliquez sur "Analyser ce Texte" pour enregistrer.`, "ok");
     });
     el.copyTextBtn.addEventListener("click", async () => {
       await navigator.clipboard?.writeText(el.extractedText.value || "");
