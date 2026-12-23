@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>الخيول المغربية — 5 جداول موحدة (v5.9-fix-add-h2h)</title>
+  <title>الخيول المغربية — 5 جداول موحدة (v5.7-stable-h2h)</title>
   <style>
     :root {
       --bg: #0b1120; --panel: #131c31; --panel-2: #0f172a;
@@ -30,10 +30,10 @@
     .dist-input, .textarea, .lineup-textarea, .backup-box, .select-input { width: 100%; background: #090f1d; color: var(--text); border: 1px solid var(--border); border-radius: 8px; font-family: monospace; outline: none; }
     .dist-input { padding: 7px 10px; font-size: 12px; direction: ltr; text-align: left; }
     .select-input { padding: 7px 10px; font-size: 12px; }
-    .textarea { min-height: 110px; padding: 9px; font-size: 12px; resize: vertical; direction: ltr; text-align: left; }
-    .lineup-textarea { min-height: 82px; padding: 8px; font-size: 12px; resize: vertical; direction: ltr; text-align: left; }
-    .backup-box { min-height: 82px; padding: 8px; font-size: 11px; resize: vertical; margin-top: 8px; direction: ltr; text-align: left; }
-    .preview-box { margin-top: 10px; background: #070c18; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 11px; direction: ltr; text-align: left; max-height: 180px; overflow-y: auto; display: none; white-space: pre-wrap; color: #cbd5e1; }
+    .textarea { min-height: 115px; padding: 9px; font-size: 12px; resize: vertical; direction: ltr; text-align: left; }
+    .lineup-textarea { min-height: 84px; padding: 8px; font-size: 12px; resize: vertical; direction: ltr; text-align: left; }
+    .backup-box { min-height: 84px; padding: 8px; font-size: 11px; resize: vertical; margin-top: 8px; direction: ltr; text-align: left; }
+    .preview-box { margin-top: 10px; background: #070c18; border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-family: monospace; font-size: 11px; direction: ltr; text-align: left; max-height: 190px; overflow-y: auto; display: none; white-space: pre-wrap; color: #cbd5e1; }
     .btns { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
     .btn { padding: 8px 11px; border-radius: 8px; font-size: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px; }
     .btn.primary { background: var(--accent); color: #041824; border-color: var(--accent); }
@@ -110,7 +110,7 @@
     .min-gap-hl { background: rgba(250, 204, 21, 0.22); color: var(--gold); font-weight: 900; padding: 1px 4px; border-radius: 4px; border: 1px solid rgba(250, 204, 21, 0.55); }
     .cumul-sub { color: var(--muted); font-size: 10px; margin-left: 4px; }
     .sep { color: var(--accent); font-weight: 700; margin: 0 3px; }
-    .msg { margin-top: 8px; font-size: 12px; color: var(--ok); }
+    .msg { margin-top: 8px; font-size: 12px; color: var(--ok); word-break: break-word; }
     .msg.warn-alert { color: var(--gold); font-weight: 700; }
     .sort-arrow { color: var(--gold); margin-left: 4px; font-weight: 900; }
     .hidden-section { display: none !important; }
@@ -120,7 +120,7 @@
   <div class="wrap">
     <div class="box">
       <div class="head">
-        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.9-fix-add-h2h</span></h1>
+        <h1 id="pageMainTitle">الخيول المغربية — AP جدول موحد والمقارنة قبل المغادرة <span class="ver-badge">v5.7-stable-h2h</span></h1>
         <div class="table-inline-controls">
           <button type="button" id="toggleCompareSectionBtn" class="btn ok">إظهار/إخفاء المقارنة</button>
           <button type="button" id="toggleUnifiedSectionBtn" class="btn primary">إظهار/إخفاء الموحد</button>
@@ -156,7 +156,7 @@
         </div>
       </div>
 
-      <div class="msg" id="statusBar">جاري التحميل (v5.9-fix-add-h2h)...</div>
+      <div class="msg" id="statusBar">جاري التحميل...</div>
     </div>
 
     <div class="box">
@@ -165,7 +165,7 @@
         <span class="meta" id="saveStateMeta">تخزين معزول لكل فئة</span>
       </div>
 
-      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا..."></textarea>
+      <textarea id="pipeTextInput" class="textarea" placeholder="الصق أسطر الخيول هنا (يدعم الأسطر المفردة والمتعددة)..."></textarea>
 
       <div class="btns">
         <button type="button" id="appendAndClearTextBtn" class="btn primary">إضافة ومسح النص</button>
@@ -237,7 +237,7 @@
 
       <div class="head" style="margin-bottom:6px;margin-top:10px;">
         <span class="meta" id="lineupTransferredCount">0 مشارك | بيانات منقولة: 0</span>
-        <span class="meta">v5.9 — تفكيك مرن للإضافة + تخزين شامل + H2H</span>
+        <span class="meta">v5.7-stable-h2h — تخزين موحد + H2H + نسخ آمن</span>
       </div>
 
       <div class="table-wrap">
@@ -309,7 +309,6 @@
       const getCatMeta = id => CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
       const getStorageKey = id => "galop_ma_unified_" + getCatMeta(id).slug + "_v2";
       const getBackupStorageKey = id => "galop_ma_unified_" + getCatMeta(id).slug + "_v2_last_backup";
-      const getAnyStorageKey = id => "galop_ma_ANY_" + getCatMeta(id).slug;
       const getDbName = id => "GalopMA_" + getCatMeta(id).slug.toUpperCase() + "_DB_V2";
 
       const cleanVal = v => {
@@ -319,6 +318,17 @@
       };
       const esc = s => String(s ?? "-").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       const normKey = s => cleanVal(s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
+
+      function setStatus(msg, isAlert) {
+        const bar = el("statusBar");
+        if (!bar) return;
+        bar.textContent = msg;
+        bar.className = isAlert ? "msg warn-alert" : "msg";
+      }
+
+      window.addEventListener("error", ev => {
+        setStatus(`خطأ JS: ${ev.message || "غير معروف"} (سطر ${ev.lineno || "?"})`, true);
+      });
 
       function splitHorseJockeyTrainer(beforePP) {
         const s = cleanVal(beforePP);
@@ -357,19 +367,23 @@
         const lastA = ta[ta.length - 1], lastB = tb[tb.length - 1];
         return lastA.length >= 3 && lastA === lastB;
       }
+
       function normalizeDateKey(d) {
         const m = cleanVal(d).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
         if (!m) return normKey(d);
         let y = parseInt(m[3], 10); if (y < 100) y += 2000;
         return `${y}-${String(parseInt(m[2],10)).padStart(2,"0")}-${String(parseInt(m[1],10)).padStart(2,"0")}`;
       }
+
       function raceStrictSig(e) {
         return [normalizeDateKey(e?.date), normKey(e?.prix), normKey(e?.hippodrome), normKey(String(e?.distance || "").toLowerCase().replace(/m$/, "")), normKey(String(e?.placePartants || "").replace(/\s+/g, "")), normKey(e?.temps), normKey(e?.ecart)].join("|");
       }
+
       function entryCompletenessScore(e) {
         const fields = ["date", "prix", "hippodrome", "distance", "placePartants", "temps", "ecart", "jockey", "trainer"];
         return fields.reduce((acc, f) => acc + (cleanVal(e?.[f]) !== "-" ? 1 : 0), 0);
       }
+
       function dedupeAndSortHorseEntries(entries) {
         const list = Array.isArray(entries) ? entries : [], bySig = new Map();
         let removed = 0;
@@ -419,7 +433,6 @@
 
       function getCurrentDate() { const d = new Date(); return String(d.getDate()).padStart(2,"0") + "/" + String(d.getMonth()+1).padStart(2,"0") + "/" + d.getFullYear(); }
       function getFileStamp() { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0"); }
-      function setStatus(msg, isAlert) { el("statusBar").textContent = msg; el("statusBar").className = isAlert ? "msg warn-alert" : "msg"; }
 
       function openIdb(catId) {
         return new Promise((res, rej) => {
@@ -442,29 +455,14 @@
       function clearIdb(catId) { openIdb(catId).then(db => db.transaction("store", "readwrite").objectStore("store").clear()).catch(() => {}); }
       function safeParseJson(raw) { if (!raw || typeof raw !== "string") return null; try { return JSON.parse(raw); } catch (e) { return null; } }
 
-      function readAllLocalCandidates(catId) {
-        const meta = getCatMeta(catId);
-        const list = [];
-        const seen = new Set();
-        const pushObj = obj => {
-          if (!obj || !Array.isArray(obj.rows) || !obj.rows.length) return;
-          if (obj.category && obj.category !== catId) return;
-          const sig = obj.rows.length + "|" + (obj.savedAt || "");
-          if (seen.has(sig)) return;
-          seen.add(sig);
-          list.push(obj);
-        };
-        const fixedKeys = [getStorageKey(catId), getBackupStorageKey(catId), getAnyStorageKey(catId), "galop_ma_unified_" + meta.slug + "_v1", "maroc_" + meta.slug + "_v2", "maroc_" + meta.slug + "_v1"];
-        fixedKeys.forEach(k => { try { pushObj(safeParseJson(localStorage.getItem(k))); } catch (e) {} });
-        try {
-          for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i) || "";
-            if (k.includes(meta.slug) || k.includes("galop_ma") || k.includes("maroc_")) {
-              pushObj(safeParseJson(localStorage.getItem(k)));
-            }
-          }
-        } catch (e) {}
-        return list;
+      function readLocalPayload(catId) {
+        const primary = safeParseJson(localStorage.getItem(getStorageKey(catId)));
+        const backup = safeParseJson(localStorage.getItem(getBackupStorageKey(catId)));
+        const pCount = Array.isArray(primary?.rows) ? primary.rows.length : 0;
+        const bCount = Array.isArray(backup?.rows) ? backup.rows.length : 0;
+        if (pCount > 0) return primary;
+        if (bCount > 0) return backup;
+        return primary || backup || null;
       }
 
       function parseDateToUtcMs(d) { const m = cleanVal(d).match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/); if (!m) return null; let y = parseInt(m[3], 10); if (y < 100) y += 2000; return Date.UTC(y, parseInt(m[2], 10) - 1, parseInt(m[1], 10)); }
@@ -932,10 +930,7 @@
         try {
           const serialized = JSON.stringify(payload);
           localStorage.setItem(getStorageKey(activeCat), serialized);
-          if (rows.length > 0) {
-            localStorage.setItem(getBackupStorageKey(activeCat), serialized);
-            localStorage.setItem(getAnyStorageKey(activeCat), serialized);
-          }
+          if (rows.length > 0) localStorage.setItem(getBackupStorageKey(activeCat), serialized);
         } catch (e) {}
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | محفوظ`;
@@ -943,7 +938,7 @@
       }
       function updateTitles() {
         const meta = getCatMeta(activeCat);
-        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.9-fix-add-h2h</span>`;
+        el("pageMainTitle").innerHTML = `الخيول المغربية — ${meta.title} والمقارنة قبل المغادرة <span class="ver-badge">v5.7-stable-h2h</span>`;
         el("addBoxTitle").textContent = `1. إضافة السباقات والنسخة الاحتياطية — ${meta.title}`;
         el("compareBoxTitle").textContent = `2. جدول مقارنة المشاركين قبل المغادرة — ${meta.title}`;
         el("unifiedBoxTitle").textContent = `3. ${meta.title} (قاعدة البيانات الكاملة)`;
@@ -957,28 +952,28 @@
       async function loadCategory(catId) {
         activeCat = catId; updateTitles(); currentPage = 1; searchQuery = ""; el("unifiedSearchInput").value = "";
         rows = []; openLogIds = {}; openParticipantLogIds = {}; openH2hIds = {}; horseByIdMap.clear(); horseByKeyMap.clear();
-        const localCandidates = readAllLocalCandidates(catId);
-        localCandidates.forEach(c => mergeRowsPayload(c.rows));
-        const primaryLocal = localCandidates[0] || null;
-        lineupTextStr = (primaryLocal && primaryLocal.lineupText) ? primaryLocal.lineupText : "";
+        const localObj = readLocalPayload(catId);
+        if (localObj && Array.isArray(localObj.rows)) mergeRowsPayload(localObj.rows);
+        lineupTextStr = (localObj && localObj.lineupText) ? localObj.lineupText : "";
         el("todayLineupInput").value = lineupTextStr; todayLineupItems = parseLineup(lineupTextStr); syncTrainersFromLineup();
-        lineupReverseOrder = !!(primaryLocal && primaryLocal.lineupReverseOrder);
-        lineupSortField = (primaryLocal && primaryLocal.lineupSortField) || "ai";
-        lineupSortAsc = primaryLocal ? !!primaryLocal.lineupSortAsc : false;
-        sortMode = (primaryLocal && primaryLocal.sortMode) || "date"; sortAsc = !!(primaryLocal && primaryLocal.sortAsc);
-        todayDateStr = (primaryLocal && primaryLocal.todayDateStr) || getCurrentDate(); el("todayDateInput").value = todayDateStr;
+        lineupReverseOrder = !!(localObj && localObj.lineupReverseOrder);
+        lineupSortField = (localObj && localObj.lineupSortField) || "ai";
+        lineupSortAsc = localObj ? !!localObj.lineupSortAsc : false;
+        sortMode = (localObj && localObj.sortMode) || "date"; sortAsc = !!(localObj && localObj.sortAsc);
+        todayDateStr = (localObj && localObj.todayDateStr) || getCurrentDate(); el("todayDateInput").value = todayDateStr;
         updateTitles();
         el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
         el("saveStateMeta").textContent = `${rows.length} حصان | جاهز`;
-        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان) — v5.9.`, false);
+        renderAll(); setStatus(`تم تحميل ${getCatMeta(catId).title} (${rows.length} حصان).`, false);
         const idbObj = await loadIdb(catId);
-        if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length) {
+        if (idbObj && Array.isArray(idbObj.rows) && idbObj.rows.length > rows.length) {
+          rows = []; horseByIdMap.clear(); horseByKeyMap.clear();
           mergeRowsPayload(idbObj.rows);
           if (!lineupTextStr && idbObj.lineupText) { lineupTextStr = idbObj.lineupText; el("todayLineupInput").value = lineupTextStr; todayLineupItems = parseLineup(lineupTextStr); }
           syncTrainersFromLineup();
           el("cmpMeta").textContent = `${rows.length} حصان (${activeCat}) | تاريخ اليوم: ${todayDateStr || "-"}`;
           el("saveStateMeta").textContent = `${rows.length} حصان | متزامن`;
-          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان) — v5.9.`, false);
+          renderAll(); setStatus(`تمت مزامنة ${getCatMeta(catId).title} (${rows.length} حصان).`, false);
         }
       }
       function compareNullableNum(a, b, asc) { const aOk = (a !== null && a !== undefined && isFinite(a)), bOk = (b !== null && b !== undefined && isFinite(b)); if (!aOk && !bOk) return 0; if (!aOk) return 1; if (!bOk) return -1; return (a - b) * (asc ? 1 : -1); }
@@ -1114,7 +1109,7 @@
       });
       el("copyLineupShortBtn").addEventListener("click", () => copyTextFast(todayLineupItems.map(it=>`${it.num} ${it.name}`).join("\n"), "قائمة المشاركين"));
       el("savePageNowBtn").addEventListener("click", () => saveState("تم الحفظ الآن.", false));
-      el("clearTableBtn").addEventListener("click", () => { if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return; rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); localStorage.removeItem(getBackupStorageKey(activeCat)); localStorage.removeItem(getAnyStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll(); });
+      el("clearTableBtn").addEventListener("click", () => { if (!confirm(`هل أنت متأكد من مسح بيانات ${activeCat}؟`)) return; rows = []; invalidateMaps(); clearIdb(activeCat); localStorage.removeItem(getStorageKey(activeCat)); localStorage.removeItem(getBackupStorageKey(activeCat)); saveState("تم مسح الفئة.", false); renderAll(); });
       el("setTodayNowBtn").addEventListener("click", () => { todayDateStr = getCurrentDate(); el("todayDateInput").value = todayDateStr; saveState("تم تحديث التاريخ.", false); renderAll(); });
       el("todayDateInput").addEventListener("change", () => { todayDateStr = el("todayDateInput").value.trim(); saveState("تم تحديث التاريخ.", false); renderAll(); });
       el("toggleAllLogsBtn").addEventListener("click", () => { const anyOpen = rows.some(r=>openLogIds[r.id]); openLogIds = {}; if (!anyOpen) rows.forEach(r=>openLogIds[r.id]=true); renderUnified(); });
