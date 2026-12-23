@@ -3,431 +3,261 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC — Historique &amp; Comparaison (MA)</title>
+  <title>SOREC Historique & Comparaison</title>
   <style>
     :root {
-      --bg: #0b1220; --card: #111b2e; --card-2: #16233b;
-      --text: #e5edf7; --muted: #9fb0c7; --accent: #0f766e;
-      --accent-2: #14b8a6; --danger: #b91c1c; --border: #263856;
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #162033;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --border: #334155;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 14px; }
-    .wrap { max-width: 1620px; margin: 0 auto; display: grid; gap: 14px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
-    .top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
-    h1 { margin: 0; font-size: 19px; }
-    h2 { margin: 0; font-size: 16px; }
-    .muted { color: var(--muted); font-size: 12.5px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .btn, label.btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font-weight: 600; font-size: 13px; cursor: pointer; }
-    .btn-primary, label.btn-primary { background: var(--accent); border-color: var(--accent-2); color: #fff; }
-    .btn-danger { background: var(--danger); border-color: #ef4444; color: #fff; }
-    .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-    .stat { background: var(--card-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
-    .stat .num { font-size: 20px; font-weight: 700; color: var(--accent-2); }
-    .status { margin-top: 8px; font-size: 13px; color: #5eead4; min-height: 18px; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    input[type="search"], textarea { border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 9px 12px; }
-    input[type="search"] { width: min(340px, 100%); }
-    textarea { width: 100%; min-height: 105px; font-family: monospace; font-size: 12px; }
-    .table-wrap { overflow-x: auto; max-height: 500px; }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
-    th { background: var(--card-2); color: #cbd5e1; position: sticky; top: 0; z-index: 1; }
-    th.sortable { cursor: pointer; user-select: none; }
-    th.sortable:hover { color: #5eead4; }
-    tr.clickable:hover { background: rgba(20, 184, 166, 0.12); cursor: pointer; }
-    tr.selected { background: rgba(20, 184, 166, 0.22); }
-    .badge-warn { color: #fbbf24; font-weight: 600; font-size: 12px; }
-    .rank-1 { background: rgba(16, 185, 129, 0.22); border-left: 4px solid #10b981; }
-    .rank-2 { background: rgba(245, 158, 11, 0.22); border-left: 4px solid #f59e0b; }
-    .rank-3 { background: rgba(59, 130, 246, 0.22); border-left: 4px solid #3b82f6; }
-    .arrow { color: var(--accent-2); font-size: 11px; margin-left: 4px; }
-    .pos-high { color: #f87171; font-weight: 600; }
-
-    /* تلوين أقل 4 قيم في MOY. ECARTS */
-    .gap-top-1 { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; font-weight: 800; border-radius: 6px; }
-    .gap-top-2 { background: rgba(245, 158, 11, 0.28); color: #fcd34d; font-weight: 800; border-radius: 6px; }
-    .gap-top-3 { background: rgba(59, 130, 246, 0.28); color: #93c5fd; font-weight: 800; border-radius: 6px; }
-    .gap-top-4 { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; font-weight: 800; border-radius: 6px; }
-
-    /* شارات H2H أفقية مضغوطة */
-    .h2h-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 440px; }
-    .h2h-box { display: inline-flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; max-width: 340px; padding-bottom: 2px; scrollbar-width: thin; }
-    .h2h-chip { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.25; flex-shrink: 0; }
-    .h2h-win-lg { background: rgba(250, 204, 21, 0.30); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.65); }
-    .h2h-win-md { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.65); }
-    .h2h-win-sm { background: rgba(59, 130, 246, 0.28); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.65); }
-    .h2h-loss-sm { background: rgba(248, 113, 113, 0.24); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.55); }
-    .h2h-loss-lg { background: rgba(127, 29, 29, 0.72); color: #fecaca; border: 1px solid rgba(220, 38, 38, 0.8); }
-    body.hide-h2h-details .h2h-box { display: none; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; display: grid; gap: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h1, h2 { margin: 0 0 12px; font-size: 1.15rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button, label.btn {
+      background: var(--accent);
+      color: #061224;
+      border: 0;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.secondary { background: #334155; color: var(--text); }
+    button.danger { background: #7f1d1d; color: #fecaca; }
+    input[type="file"] { display: none; }
+    input[type="text"], textarea, select {
+      width: 100%;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: inherit;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .status {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.92rem;
+      white-space: pre-wrap;
+    }
+    .status.ok { border-color: var(--ok); color: #bbf7d0; }
+    .status.err { border-color: var(--err); color: #fecaca; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
+    th { color: var(--accent); background: var(--panel-2); position: sticky; top: 0; }
+    .table-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
+    .pill { padding: 2px 8px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); font-size: 0.8rem; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <!-- 1. Import & Base -->
+  <div class="container">
     <div class="card">
-      <div class="top">
-        <div>
-          <h1>SOREC — Historique &amp; Comparaison (MA)</h1>
-          <div class="muted">Base locale indépendante • Texte Compact (avec/sans date) + PDF SOREC + Écarts précis (LOIN=20, Vainqueur=-) + H2H horizontal</div>
-        </div>
-        <div class="actions">
-          <label class="btn btn-primary">
-            <span>Importer PDF SOREC</span>
-            <input id="pdfInput" type="file" accept=".pdf,application/pdf" multiple hidden />
-          </label>
-          <label class="check"><input id="forceReimport" type="checkbox" /><span>Forcer ré-import</span></label>
-          <label class="btn"><span>Importer JSON</span><input id="jsonInput" type="file" accept=".json,application/json" multiple hidden /></label>
-          <button id="exportJsonBtn" class="btn" type="button">Exporter JSON</button>
-          <button id="clearBtn" class="btn btn-danger" type="button">Tout effacer</button>
+      <h1>SOREC Historique & Comparaison (Version Complète)</h1>
+      <div class="row">
+        <label class="btn" for="pdfInput">Importer PDF SOREC</label>
+        <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
+        <label class="btn secondary" for="jsonInput">Importer JSON</label>
+        <input id="jsonInput" type="file" accept="application/json,.json" />
+        <button class="secondary" id="exportJsonBtn" type="button">Exporter JSON</button>
+        <button class="danger" id="clearDbBtn" type="button">Vider Base</button>
+        <label class="pill">
+          <input type="checkbox" id="forceReimport" /> Forcer ré-import
+        </label>
+        <span class="pill" id="statsPill">0 chevaux | 0 courses</span>
+      </div>
+      <div id="statusBox" class="status">Prêt. Sélectionnez un PDF officiel SOREC (report-controle_resultat_course).</div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h2>Import Texte Compact (1 ligne = 1 course)</h2>
+        <textarea id="compactInput" placeholder="Exemple: 22/12/2026 | KHEMISSET | 4450 | BARDA FAL | 1/7 | 0 | 01:56.75 | SOUFIANE JOUDI | FATMI ECH-CHARTY"></textarea>
+        <div class="row" style="margin-top: 10px;">
+          <button id="importCompactBtn" type="button">Ajouter Texte Compact</button>
         </div>
       </div>
-      <div id="status" class="status"></div>
-      <div style="margin-top:10px;display:grid;gap:8px;">
-        <textarea id="rawPasteInput" placeholder="Coller ici vos résultats (ex: QUAYNAE M.BOUAROUA I. OUAISSA A. 1/12 05/11/26 1998 MEK 1800m 2'21&quot;55 -3 ...) ou un texte SOREC brut..."></textarea>
-        <div class="actions">
-          <button id="importRawBtn" class="btn btn-primary" type="button">Importer les résultats</button>
-          <button id="clearPasteBtn" class="btn" type="button">Vider la zone</button>
+
+      <div class="card">
+        <h2>Comparaison avant départ</h2>
+        <textarea id="compareInput" placeholder="Collez les noms des chevaux (un par ligne, ex: BARDA FAL&#10;SHARPA FAL&#10;FIZAN)"></textarea>
+        <div class="row" style="margin-top: 10px;">
+          <button id="compareBtn" type="button">Comparer</button>
+          <input id="searchHorse" type="text" placeholder="Filtrer la base par cheval / hippodrome / prix..." style="max-width: 280px;" />
         </div>
       </div>
     </div>
 
-    <!-- 2. Stats -->
-    <div class="stats">
-      <div class="stat"><div class="muted">Chevaux</div><div id="statHorses" class="num">0</div></div>
-      <div class="stat"><div class="muted">Courses totales</div><div id="statRaces" class="num">0</div></div>
-      <div class="stat"><div class="muted">PDF suivis</div><div id="statFiles" class="num">0</div></div>
-      <div class="stat"><div class="muted">Dernière MAJ</div><div id="statUpdated" class="num" style="font-size:14px;">-</div></div>
-    </div>
-
-    <!-- 3. Comparaison avant départ -->
     <div class="card">
-      <div class="toolbar">
-        <h2>Comparaison avant départ (Tri : du plus fort au plus faible)</h2>
-        <div class="actions">
-          <button id="parseCompareBtn" class="btn btn-primary" type="button">Analyser &amp; Comparer</button>
-          <button id="toggleH2hBtn" class="btn" type="button">Masquer détails H2H</button>
-          <button id="clearCompareBtn" class="btn" type="button">Vider</button>
-        </div>
-      </div>
-      <textarea id="bulkEntriesInput" placeholder="Coller ici les partants (1 ligne par cheval) :&#10;1 QUAYNAE M.BOUAROUA I. OUAISSA A.&#10;2 MOUMID EL BAHJA A.ABOUHAYANE S. HAJJI S.&#10;3 NAFASS OUJDA S.EL FALS EL FALS Z."></textarea>
-      <div class="table-wrap" style="margin-top:10px;">
-        <table>
-          <thead>
-            <tr>
-              <th>N°</th>
-              <th>CHEVAL</th>
-              <th class="sortable" data-sort="jokeyWin">JOKEY% <span id="arr-jokeyWin" class="arrow">↕</span></th>
-              <th class="sortable" data-sort="entrainWin">ENTRAIN% <span id="arr-entrainWin" class="arrow">↕</span></th>
-              <th class="sortable" data-sort="days">JOURS (DERN.) <span id="arr-days" class="arrow">↕</span></th>
-              <th class="sortable" data-sort="avgRank">10 DERN. COURSES <span id="arr-avgRank" class="arrow">▼</span></th>
-              <th class="sortable" data-sort="avgEcarts">MOY. ECARTS <span id="arr-avgEcarts" class="arrow">↕</span></th>
-              <th class="sortable" data-sort="h2h">H2H (▲) <span id="arr-h2h" class="arrow">↕</span></th>
-            </tr>
-          </thead>
-          <tbody id="bulkCompareBody"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- 4. Liste des chevaux -->
-    <div class="card">
-      <div class="toolbar">
-        <h2>Liste des chevaux (du plus récent)</h2>
-        <input id="searchInput" type="search" placeholder="Rechercher cheval, hippodrome, entraîneur..." />
-      </div>
+      <h2>Résultat de Comparaison</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>#</th>
-              <th>CHEVAL</th>
-              <th>NOMBRE COURSE</th>
-              <th>DATE</th>
-              <th>HIPP</th>
-              <th>DERN. POST/PART</th>
-              <th>DERN. JOKEY</th>
+              <th>Cheval</th>
+              <th>Courses</th>
+              <th>Victoires</th>
+              <th>Moy. Écarts</th>
+              <th>Dernière Course</th>
+              <th>Dernier Jockey</th>
             </tr>
           </thead>
-          <tbody id="horsesBody"></tbody>
+          <tbody id="compareBody">
+            <tr><td colspan="6">Aucune comparaison effectuée.</td></tr>
+          </tbody>
         </table>
       </div>
     </div>
 
-    <!-- 5. Historique détaillé -->
     <div class="card">
-      <div class="toolbar">
-        <h2 id="racesTitle">Historique du cheval</h2>
-        <span id="raceUidPreview" class="muted"></span>
-      </div>
+      <h2>Historique Enregistré</h2>
       <div class="table-wrap">
         <table>
           <thead>
             <tr>
+              <th>Date</th>
+              <th>Hippodrome</th>
+              <th>Prix</th>
+              <th>Cheval</th>
               <th>N°</th>
-              <th>PRIX</th>
-              <th>CHEVAL</th>
-              <th>JOKEY</th>
-              <th>ENTRAIN</th>
-              <th>POST/PART</th>
-              <th>TOTAL ECARTS</th>
-              <th>TIME ARR</th>
-              <th>DATE</th>
-              <th>HIPP</th>
-              <th>NOMBRE COURSE</th>
+              <th>Post/Part</th>
+              <th>Écart</th>
+              <th>Durée</th>
+              <th>Jockey</th>
+              <th>Entraîneur</th>
             </tr>
           </thead>
-          <tbody id="racesBody"></tbody>
+          <tbody id="historyBody"></tbody>
         </table>
       </div>
     </div>
   </div>
 
   <script type="module">
-    import * as pdfjsLib from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs";
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+    const STORAGE_KEY = "sorec_historique_db_v1";
+    const NOISE_LINE_RE = /^(Soci[eè]t[eé] Royale|D[eé]partement Technique|Edit[eé] le|L[eé]gende|Page \d+|PN°|Cheval|Etat|Motif|P[vvé]|Dist\.?\s*Arriv\.?|Proprietaire|Entraineur|Jockey|CM|Nouveau Jockey|PD\(kg\)|PC\(kg\)|PP\(kg\))$/i;
 
-    const DB_NAME = "tracking_v2_ma_sorec_db";
-    const STORE_NAME = "state";
-    const STATE_KEY = "main";
-    const NOISE_LINE_RE = /^(Pour chevaux|Dotation|Poids de Base|Distance\s*:|Entr[eé]e\s*:|\[Engages|SOREC|Dur[eé]e de Parcours|Soci[eé]t[eé] Royale|D[eé]partement Technique|Edit[eé] le|L[eé]gende|Page\s+\d+|PN°|Cheval|Etat|Motif|Pv[eé]|Dist\.\s*Arriv\.|Proprietaire|Entraineur|Jockey|Nouveau Jockey|PD\(kg\)|PC\(kg\)|PP\(kg\))/i;
-
-    const GAP_TOKENS = {
-      NEZ: 0.05,
-      "CTE NEZ": 0.08,
-      CTE: 0.1,
-      C: 0.1,
-      TET: 0.15,
-      TTE: 0.15,
-      "CTE ENC": 0.2,
-      ENCE: 0.2,
-      HET: 0.2,
-      ENC: 0.25,
-      D: 0.5,
-      LONG: 1.0,
-      LONGE: 1.0,
-      LOIN: 20
+    const state = {
+      horses: loadDb(),
+      pdfjs: null
     };
 
-    const state = { generated_at: "-", imported_files: {}, horses: [] };
-    let selectedHorseKey = null;
-    let compareRows = [];
-    let compareSort = { key: "avgRank", dir: "desc" };
-    let hideH2hDetails = false;
+    const el = {
+      pdfInput: document.getElementById("pdfInput"),
+      jsonInput: document.getElementById("jsonInput"),
+      exportJsonBtn: document.getElementById("exportJsonBtn"),
+      clearDbBtn: document.getElementById("clearDbBtn"),
+      forceReimport: document.getElementById("forceReimport"),
+      statsPill: document.getElementById("statsPill"),
+      statusBox: document.getElementById("statusBox"),
+      compactInput: document.getElementById("compactInput"),
+      importCompactBtn: document.getElementById("importCompactBtn"),
+      compareInput: document.getElementById("compareInput"),
+      compareBtn: document.getElementById("compareBtn"),
+      compareBody: document.getElementById("compareBody"),
+      searchHorse: document.getElementById("searchHorse"),
+      historyBody: document.getElementById("historyBody")
+    };
 
-    const statusEl = document.getElementById("status");
-    const horsesBody = document.getElementById("horsesBody");
-    const racesBody = document.getElementById("racesBody");
-    const searchInput = document.getElementById("searchInput");
-
-    const normKey = (s) =>
-      String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
-
-    const normPerson = (s) =>
-      String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z]/g, "").toLowerCase();
-
-    function openDb() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = () => {
-          const db = req.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME);
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
+    function setStatus(msg, type = "") {
+      el.statusBox.textContent = msg;
+      el.statusBox.className = `status ${type}`.trim();
     }
 
-    async function saveDb() {
-      const db = await openDb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, "readwrite");
-        tx.objectStore(STORE_NAME).put(structuredClone(state), STATE_KEY);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
+    function loadDb() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return typeof parsed === "object" && parsed ? parsed : {};
+      } catch {
+        return {};
+      }
     }
 
-    async function loadDb() {
-      const db = await openDb();
-      return new Promise((resolve, reject) => {
-        const tx = db.transaction(STORE_NAME, "readonly");
-        const req = tx.objectStore(STORE_NAME).get(STATE_KEY);
-        req.onsuccess = () => {
-          if (req.result && Array.isArray(req.result.horses)) Object.assign(state, req.result);
-          resolve();
-        };
-        req.onerror = () => reject(req.error);
-      });
+    function saveDb() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.horses));
+      updateStats();
     }
 
-    async function sha256Hex(file) {
-      const buf = await file.arrayBuffer();
-      const hash = await crypto.subtle.digest("SHA-256", buf);
-      return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    function normKey(name) {
+      return String(name || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]+/g, " ")
+        .trim();
     }
 
-    function sortRacesDesc(races) {
-      return [...(races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
+    function parseGapExpr(expr, postPart = "") {
+      const s = String(expr || "").trim().toUpperCase();
+      if (!s || s === "0" || s === "1ER" || /^1\//.test(postPart)) return 0;
+      if (s.includes("ENCOL")) return 0.2;
+      if (s.includes("LOIN")) return 25;
+      const m = s.match(/(\d+)(?:\s+(\d+)\/(\d+))?L?/);
+      if (!m) return 99;
+      const base = Number(m[1] || 0);
+      const frac = m[2] && m[3] ? Number(m[2]) / Number(m[3]) : 0;
+      return base + frac;
     }
 
-    function parseRankFromPost(postPart) {
-      const m = String(postPart || "").match(/^(\d{1,2})\b/);
-      return m ? Number(m[1]) : null;
-    }
-
-    function sumGapParts(expr) {
-      const s = String(expr || "").replace(/^-/, "").trim();
-      if (!s || s === "-") return null;
-
-      const parts = s.split("+").map((p) => p.trim()).filter(Boolean);
-      let total = 0, count = 0;
-
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i].toUpperCase();
-        if (Object.prototype.hasOwnProperty.call(GAP_TOKENS, p)) {
-          total += GAP_TOKENS[p]; count++; continue;
-        }
-        const mixed = p.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
-        if (mixed) {
-          total += Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3]);
-          count++; continue;
-        }
-        const frac = p.match(/^(\d+)\s*\/\s*(\d+)$/);
-        if (frac) {
-          total += Number(frac[1]) / Number(frac[2]);
-          count++; continue;
-        }
-        const num = p.match(/^(\d+(?:[.,]\d+)?)$/);
-        if (num) {
-          total += Number(num[1].replace(",", "."));
-          count++;
+    function extractPersonNames(text) {
+      const clean = String(text || "").replace(/\s+/g, " ").trim();
+      const tokens = clean.split(/\s+/).filter(Boolean);
+      const names = [];
+      let cur = [];
+      for (const tok of tokens) {
+        if (/^[A-ZÀ-ÿ'\-]{2,}$/.test(tok) && !/^(PARTANT|ENCOL|LOIN|\d+L?)$/i.test(tok)) {
+          cur.push(tok);
+        } else {
+          if (cur.length >= 2) names.push(cur.join(" "));
+          cur = [];
         }
       }
-      return count ? Number(total.toFixed(2)) : null;
-    }
-
-    function parseGapExpr(rawGap, postPart = "") {
-      const isWinner = /^1\s*\/\s*\d+/.test(String(postPart || "").trim());
-      const raw = String(rawGap || "").trim();
-      const hasExplicitMinus = /^-/.test(raw);
-      let val = sumGapParts(raw);
-
-      if (isWinner) {
-        val = (val == null || val === 0) ? -0.25 : -Math.abs(val);
-      } else if (hasExplicitMinus && val != null) {
-        val = -Math.abs(val);
-      }
-      return val != null ? Number(val.toFixed(2)) : null;
-    }
-
-    function getRaceGapValue(r) {
-      if (typeof r.gap_num === "number" && Number.isFinite(r.gap_num)) return r.gap_num;
-      const parsed = parseGapExpr(r.total_ecarts, r.post_part);
-      return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
-    }
-
-    function daysSinceDateIso(dateIso) {
-      if (!dateIso || dateIso === "-") return null;
-      const m = String(dateIso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-      if (!m) return null;
-      const raceDate = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      return Math.max(0, Math.round((today.getTime() - raceDate.getTime()) / 86400000));
-    }
-
-    function formatDaysBadge(days) {
-      if (days == null) return ' <span class="badge-warn">(Nouveau)</span>';
-      const color = days <= 21 ? "#34d399" : days <= 60 ? "#fbbf24" : "#f87171";
-      return ` <span style="color:${color};font-weight:700;font-size:11.5px;">(${days}j)</span>`;
-    }
-
-    function computeWinRates() {
-      const jStats = new Map();
-      const eStats = new Map();
-      for (const h of state.horses || []) {
-        for (const r of h.races || []) {
-          const isWin = parseRankFromPost(r.post_part) === 1 ? 1 : 0;
-          const jk = normPerson(r.jokey);
-          if (jk && jk !== "-") {
-            const cur = jStats.get(jk) || { wins: 0, total: 0 };
-            cur.wins += isWin; cur.total++; jStats.set(jk, cur);
-          }
-          const ek = normPerson(r.entrain);
-          if (ek && ek !== "-") {
-            const cur = eStats.get(ek) || { wins: 0, total: 0 };
-            cur.wins += isWin; cur.total++; eStats.set(ek, cur);
-          }
-        }
-      }
-      return { jStats, eStats };
-    }
-
-    function parseCompactHistoryText(rawText) {
-      const lines = String(rawText || "").replace(/\r/g, "\n").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
-      const rows = [];
-      const anchorRe = /^(.*?)\s+(\d+\/\d+)(?:\s+(\d{2}\/\d{2}\/\d{2,4}))?\s+(\d+)\s+([A-Z]{2,6})\s+(\d+m)\s+([0-9'"]+)(?:\s+(-?.*))?$/i;
-
-      for (const line of lines) {
-        const m = line.match(anchorRe);
-        if (!m) continue;
-
-        const leftPart = m[1].trim();
-        const post_part = m[2].trim();
-        const rawDate = m[3] ? m[3].trim() : "";
-        const raceCode = m[4].trim();
-        const hipp = m[5].trim().toUpperCase();
-        const distance = m[6].trim();
-        const time_arr = m[7].trim();
-        const ecartsTail = (m[8] || "").trim();
-
-        const tokens = leftPart.split(" ");
-        const jokeyIdx = tokens.findIndex((t, idx) => idx > 0 && /^[A-Z]\.[A-ZÀ-ÿ'\-]+$/i.test(t));
-        let cheval = leftPart, jokey = "-", entrain = "-";
-        if (jokeyIdx !== -1) {
-          cheval = tokens.slice(0, jokeyIdx).join(" ").trim();
-          jokey = tokens[jokeyIdx].trim();
-          entrain = tokens.slice(jokeyIdx + 1).join(" ").trim() || "-";
-        } else if (tokens.length >= 3) {
-          entrain = tokens.slice(-2).join(" ");
-          cheval = tokens.slice(0, -2).join(" ");
-        }
-
-        let date = "-", date_iso = "";
-        if (rawDate) {
-          const [dd, mm, yyRaw] = rawDate.split("/");
-          const yy = yyRaw.length === 2 ? `20${yyRaw}` : yyRaw;
-          date = `${dd}/${mm}/${yy}`;
-          date_iso = `${yy}-${mm}-${dd}`;
-        }
-
-        const gapNum = parseGapExpr(ecartsTail, post_part);
-        rows.push({
-          name: cheval,
-          horse_key: normKey(cheval),
-          race: {
-            race_uid: `HIST|${date_iso || "NODATE"}|${hipp}|${raceCode}|${normKey(cheval)}`,
-            num: "-", prix: raceCode, cheval, jokey, entrain, post_part,
-            total_ecarts: ecartsTail || (parseRankFromPost(post_part) === 1 ? "0" : "-"),
-            gap_num: gapNum,
-            time_arr, date, date_iso, hipp, race_code: raceCode, distance
-          }
-        });
-      }
-      return rows;
+      if (cur.length >= 2) names.push(cur.join(" "));
+      return {
+        entrain: names[1] || names[0] || "-",
+        jokey: names[2] || names[1] || names[0] || "-"
+      };
     }
 
     function parseHeaderMeta(text) {
       const compact = String(text || "").replace(/\s+/g, " ");
-      const hippM = compact.match(/Hippodrome\s*:\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\b|\s+Heure\b|\s+\d{4}-|\n|$)/i);
+      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\b|\s+Heure\b|\s+\d{4}-|\n|$)/i);
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-      const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:\s*(\d+)/i);
-      const durM = compact.match(/Dur[eé]e\s+de\s+Parcours[\s\S]{0,60}?(\d{2}:\d{2}[:.]\d{2})/i);
-      const prixM = compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
+      const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
+      const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
+      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\- ]{2,40}/i)
+        || compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
+
       return {
         hipp: hippM ? hippM[1].trim().toUpperCase() : "MAROC",
         date: dateM ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : "-",
@@ -438,41 +268,40 @@
       };
     }
 
-    function extractPersonNames(restText) {
-      const cleaned = restText.replace(/\b\d{1,3}(?:[.,]\d+)?\b/g, " ").replace(/\b(0|ENCOL|\d+L|N|O|A|CM|PD|PC|PP|[-–|])\b/gi, " ").replace(/\s+/g, " ").trim();
-      const candidates = cleaned.match(/[A-ZÀ-ÿ][A-ZÀ-ÿ'\- ]{2,35}/g) || [];
-      const names = candidates.map((s) => s.trim()).filter((s) => s.length >= 3);
-      if (names.length >= 3) return { entrain: names[names.length - 2], jokey: names[names.length - 1] };
-      if (names.length === 2) return { entrain: names[0], jokey: names[1] };
-      if (names.length === 1) return { entrain: "-", jokey: names[0] };
-      return { entrain: "-", jokey: "-" };
-    }
-
     function parseSorecFromItems(items) {
       const fullText = items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
       const meta = parseHeaderMeta(fullText);
+
       const lines = [];
       for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
-        const line = lines.find((l) => Math.abs(l.y - it.y) <= 10);
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= 14);
         if (line) line.items.push(it);
         else lines.push({ y: it.y, items: [it] });
       }
+
       const rows = [];
       for (const line of lines) {
         line.items.sort((a, b) => a.x - b.x);
-        const stateIdx = line.items.findIndex((i) => /^Partant$/i.test(i.str));
-        if (stateIdx === -1) continue;
-        const left = line.items.slice(0, stateIdx);
-        const right = line.items.slice(stateIdx + 1);
-        const horseTokens = left.filter((i) => !/^\d{1,2}$/.test(i.str) && !/^PN°$/i.test(i.str));
-        const cheval = horseTokens.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
+        const lineText = line.items.map((i) => i.str).join(" ");
+        if (!/\bPartant\b/i.test(lineText)) continue;
+
+        const stateIdx = line.items.findIndex((i) => /^Partant$/i.test(i.str.trim()));
+        const left = stateIdx !== -1 ? line.items.slice(0, stateIdx) : line.items;
+        const right = stateIdx !== -1 ? line.items.slice(stateIdx + 1) : [];
+
+        const chevalCandidates = left
+          .map((i) => i.str.trim())
+          .filter((s) => /^[A-ZÀ-ÿ][A-ZÀ-ÿ'\- ]{1,}$/.test(s) && !/^(PN°|Partant|Etat|Motif)$/i.test(s));
+        const cheval = chevalCandidates.join(" ").replace(/\s+/g, " ").trim();
         if (!cheval || cheval.length > 40 || NOISE_LINE_RE.test(cheval)) continue;
-        const leftNums = left.filter((i) => /^\d{1,2}$/.test(i.str)).map((i) => i.str);
+
+        const nums = left.map((i) => i.str.trim()).filter((s) => /^\d{1,2}$/.test(s));
         const rankNum = rows.length + 1;
-        const numPmu = leftNums.length ? leftNums[leftNums.length - 1] : "-";
+        const numPmu = nums.length >= 2 ? nums[1] : (nums[0] || "-");
+
         const rightText = right.map((i) => i.str).join(" ");
-        const ecartM = rightText.match(/\b(0|ENCOL|\d+L|LOIN)\b/i);
-        const totalEcarts = ecartM ? ecartM[1].toUpperCase() : (rankNum === 1 ? "0" : "-");
+        const ecartM = rightText.match(/\b(0|ENCOL|\d+(?:\s+\d+\/\d+|\s*\/\s*\d+)?L|LOIN)\b/i);
+        const totalEcarts = ecartM ? ecartM[1].replace(/\s+/g, " ").toUpperCase() : (rankNum === 1 ? "0" : "-");
         const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
         const gap_num = parseGapExpr(totalEcarts, post_part);
         const { entrain, jokey } = extractPersonNames(rightText);
@@ -481,394 +310,260 @@
           name: cheval,
           horse_key: normKey(cheval),
           race: {
-            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${normKey(cheval)}`,
-            num: numPmu, prix: meta.prix, cheval, jokey, entrain, post_part,
-            total_ecarts: totalEcarts, gap_num,
-            time_arr: meta.time_arr, date: meta.date, date_iso: meta.date_iso, hipp: meta.hipp, race_code: meta.prix
+            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${normKey(cheval)}`,
+            num: numPmu,
+            prix: meta.prix,
+            cheval,
+            jokey,
+            entrain,
+            post_part,
+            total_ecarts: totalEcarts,
+            gap_num,
+            time_arr: meta.time_arr,
+            date: meta.date,
+            date_iso: meta.date_iso,
+            hipp: meta.hipp,
+            race_code: meta.prix
           }
         });
       }
       return rows;
     }
 
-    function parseSorecText(rawText) {
-      const lines = String(rawText || "").replace(/\r/g, "\n").split("\n").filter(Boolean);
-      const items = [];
-      lines.forEach((line, li) => {
-        const y = 1000 - li * 16;
-        let x = 20;
-        for (const p of line.trim().split(/\s+/)) { items.push({ str: p, x, y }); x += p.length * 7 + 12; }
-      });
-      return parseSorecFromItems(items);
+    async function ensurePdfJs() {
+      if (state.pdfjs) return state.pdfjs;
+      const pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
+      state.pdfjs = pdfjsLib;
+      return pdfjsLib;
     }
 
-    async function parseSorecPdf(file) {
-      const buf = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      const allItems = [];
-      let yOffset = 0;
-      for (let p = 1; p <= pdf.numPages; p++) {
-        const page = await pdf.getPage(p);
-        const content = await page.getTextContent();
-        for (const it of content.items) {
-          const str = (it.str || "").trim();
-          if (!str) continue;
-          allItems.push({ str, x: it.transform[4], y: it.transform[5] - yOffset });
+    function upsertRows(rows, force = false) {
+      let added = 0;
+      let skipped = 0;
+      for (const r of rows) {
+        if (!r.horse_key || !r.race?.race_uid) continue;
+        if (!state.horses[r.horse_key]) {
+          state.horses[r.horse_key] = { name: r.name, races: [] };
         }
-        yOffset += 900;
+        const races = state.horses[r.horse_key].races;
+        const idx = races.findIndex((x) => x.race_uid === r.race.race_uid);
+        if (idx === -1) {
+          races.push(r.race);
+          added++;
+        } else if (force) {
+          races[idx] = r.race;
+          added++;
+        } else {
+          skipped++;
+        }
       }
-      return parseSorecFromItems(allItems);
+      saveDb();
+      return { added, skipped };
     }
 
-    function mergeRows(rows, force = false) {
-      const map = new Map(state.horses.map((h) => [h.horse_key, { ...h, races: [...(h.races || [])] }]));
-      let added = 0, updated = 0;
-      for (const item of rows) {
-        const cur = map.get(item.horse_key) || { horse_key: item.horse_key, name: item.name, races: [] };
-        const idx = cur.races.findIndex((r) => r.race_uid === item.race.race_uid);
-        if (idx === -1) { cur.races.push(item.race); added++; }
-        else if (force) { cur.races[idx] = item.race; updated++; }
-        cur.races = sortRacesDesc(cur.races);
-        map.set(item.horse_key, cur);
-      }
-      state.horses = Array.from(map.values()).sort((a, b) =>
-        (sortRacesDesc(b.races)[0]?.date_iso || "").localeCompare(sortRacesDesc(a.races)[0]?.date_iso || "")
-      );
-      state.generated_at = new Date().toISOString().slice(0, 19);
-      return { added, updated };
-    }
+    async function handlePdfFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
 
-    function parseBulkEntries(rawText) {
-      return String(rawText || "").replace(/\r/g, "\n").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean)
-        .map((line, i) => {
-          const mNum = line.match(/^(\d{1,2})[\s.\-–|:\t]+(.+)$/);
-          const num = mNum ? mNum[1] : String(i + 1);
-          const rest = mNum ? mNum[2].trim() : line;
-          const tokens = rest.split(" ");
-          const jokeyIdx = tokens.findIndex((t, idx) => idx > 0 && /^[A-Z]\.[A-ZÀ-ÿ'\-]+$/i.test(t));
-          let cheval = rest, jokey = "", entrain = "";
-          if (jokeyIdx !== -1) {
-            cheval = tokens.slice(0, jokeyIdx).join(" ").trim();
-            jokey = tokens[jokeyIdx].trim();
-            entrain = tokens.slice(jokeyIdx + 1).join(" ").trim();
-          } else {
-            const parts = rest.split(/\s*[\-|]\s*/).map((p) => p.trim()).filter(Boolean);
-            cheval = parts[0] || rest; jokey = parts[1] || ""; entrain = parts[2] || "";
+      const force = el.forceReimport.checked;
+      let totalAdded = 0;
+      let totalSkipped = 0;
+      const logs = [];
+
+      try {
+        const pdfjsLib = await ensurePdfJs();
+        for (const file of files) {
+          setStatus(`Lecture de ${file.name}...`);
+          const buf = await file.arrayBuffer();
+          const doc = await pdfjsLib.getDocument({ data: buf }).promise;
+          const allItems = [];
+          for (let p = 1; p <= doc.numPages; p++) {
+            const page = await doc.getPage(p);
+            const content = await page.getTextContent();
+            for (const item of content.items) {
+              if (!item.str || !item.str.trim()) continue;
+              const tr = item.transform || [1, 0, 0, 1, 0, 0];
+              allItems.push({ str: item.str.trim(), x: tr[4], y: tr[5] });
+            }
           }
-          return { num, cheval, horse_key: normKey(cheval), jokey, entrain };
+          const rows = parseSorecFromItems(allItems);
+          const { added, skipped } = upsertRows(rows, force);
+          totalAdded += added;
+          totalSkipped += skipped;
+          logs.push(`${file.name}: ${rows.length} lignes détectées, +${added} ajoutées, ${skipped} ignorées`);
+        }
+        renderHistory();
+        setStatus(`Terminé (+${totalAdded} ajoutées, ${totalSkipped} doublons).\n` + logs.join("\n"), totalAdded > 0 ? "ok" : "err");
+      } catch (err) {
+        setStatus(`Erreur PDF: ${err?.message || err}`, "err");
+      }
+    }
+
+    function parseCompactText(text) {
+      const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      const rows = [];
+      for (const line of lines) {
+        const parts = line.split("|").map((s) => s.trim());
+        if (parts.length < 4) continue;
+        const [date, hipp, prix, cheval, postPart, ecart, timeArr, jokey, entrain] = parts;
+        const key = normKey(cheval);
+        if (!key) continue;
+        const dateIso = /^\d{2}\/\d{2}\/\d{4}$/.test(date) ? date.split("/").reverse().join("-") : "";
+        rows.push({
+          name: cheval.toUpperCase(),
+          horse_key: key,
+          race: {
+            race_uid: `COMPACT|${dateIso || date}|${hipp || "MAROC"}|${prix || "-"}|${key}`,
+            num: "-",
+            prix: prix || "-",
+            cheval: cheval.toUpperCase(),
+            jokey: jokey || "-",
+            entrain: entrain || "-",
+            post_part: postPart || "-",
+            total_ecarts: ecart || "-",
+            gap_num: parseGapExpr(ecart, postPart),
+            time_arr: timeArr || "-",
+            date: date || "-",
+            date_iso: dateIso,
+            hipp: (hipp || "MAROC").toUpperCase(),
+            race_code: prix || "-"
+          }
         });
+      }
+      return rows;
     }
 
-    function computeH2H(entries, index) {
-      const keys = new Set(entries.map((e) => e.horse_key));
-      const nameByKey = new Map(entries.map((e) => [e.horse_key, index.get(e.horse_key)?.name || e.cheval]));
-      const raceMap = new Map();
+    function updateStats() {
+      const keys = Object.keys(state.horses);
+      const racesCount = keys.reduce((acc, k) => acc + (state.horses[k].races?.length || 0), 0);
+      el.statsPill.textContent = `${keys.length} chevaux | ${racesCount} courses`;
+    }
 
-      for (const hk of keys) {
-        const h = index.get(hk);
-        for (const r of h?.races || []) {
-          const rk = `${r.date_iso || ""}|${r.hipp}|${r.race_code || r.prix || ""}`;
-          const rank = parseRankFromPost(r.post_part);
-          if (rank == null) continue;
-          const list = raceMap.get(rk) || [];
-          list.push({ hk, rank, gap: getRaceGapValue(r) });
-          raceMap.set(rk, list);
+    function renderHistory() {
+      const q = normKey(el.searchHorse.value);
+      const flat = [];
+      for (const [key, h] of Object.entries(state.horses)) {
+        for (const r of (h.races || [])) {
+          const hay = normKey(`${h.name} ${r.hipp} ${r.prix} ${r.jokey} ${r.entrain} ${r.date}`);
+          if (!q || hay.includes(q)) flat.push({ key, name: h.name, r });
         }
       }
+      flat.sort((a, b) => (b.r.date_iso || "").localeCompare(a.r.date_iso || "") || a.name.localeCompare(b.name));
 
-      const h2h = new Map();
-      for (const hk of keys) h2h.set(hk, { w: 0, l: 0, score: 0, details: [] });
-
-      for (const list of raceMap.values()) {
-        for (let i = 0; i < list.length; i++) {
-          for (let j = i + 1; j < list.length; j++) {
-            const a = list[i], b = list[j];
-            if (a.rank === b.rank) continue;
-
-            const aWon = a.rank < b.rank;
-            const winner = aWon ? a : b;
-            const loser = aWon ? b : a;
-
-            const diff = (winner.gap != null && loser.gap != null)
-              ? Number((loser.gap - winner.gap).toFixed(2))
-              : Math.max(0.5, loser.rank - winner.rank);
-
-            const winCls = diff >= 10 ? "h2h-win-lg" : diff >= 3 ? "h2h-win-md" : "h2h-win-sm";
-            const lossCls = diff >= 12 ? "h2h-loss-lg" : "h2h-loss-sm";
-
-            const wEntry = h2h.get(winner.hk);
-            wEntry.w++;
-            wEntry.score += diff;
-            wEntry.details.push({ text: `▲ ${nameByKey.get(loser.hk)} (+${diff})`, cls: winCls });
-
-            const lEntry = h2h.get(loser.hk);
-            lEntry.l++;
-            lEntry.score -= diff;
-            lEntry.details.push({ text: `▼ ${nameByKey.get(winner.hk)} (-${diff})`, cls: lossCls });
-          }
-        }
-      }
-      return h2h;
-    }
-
-    function buildCompareRows() {
-      const entries = parseBulkEntries(document.getElementById("bulkEntriesInput").value);
-      const index = new Map((state.horses || []).map((h) => [h.horse_key || normKey(h.name), h]));
-      const { jStats, eStats } = computeWinRates();
-      const h2hMap = computeH2H(entries, index);
-
-      compareRows = entries.map((item, origIdx) => {
-        const h = index.get(item.horse_key);
-        const races = sortRacesDesc(h?.races || []);
-        const last = races[0] || null;
-        const jokey = item.jokey || last?.jockey || "-";
-        const entrain = item.entrain || last?.entrain || "-";
-
-        const js = jStats.get(normPerson(jokey));
-        const es = eStats.get(normPerson(entrain));
-        const jokeyWin = js && js.total ? (js.wins / js.total) * 100 : null;
-        const entrainWin = es && es.total ? (es.wins / es.total) * 100 : null;
-
-        const days = last ? daysSinceDateIso(last.date_iso) : null;
-        const last10Races = races.slice(0, 10);
-        const raceCount = last10Races.length;
-        const last10Text = last10Races.map((r) => r.post_part || "-").join(" - ") || "-";
-        const ranks = last10Races.map((r) => parseRankFromPost(r.post_part)).filter((v) => v != null);
-        const avgRank = ranks.length ? ranks.reduce((a, b) => a + b, 0) / ranks.length : null;
-        const strengthScore = avgRank != null ? 100 / avgRank : -1;
-
-        const gapSum = last10Races.reduce((acc, r) => {
-          const v = getRaceGapValue(r);
-          return acc + (typeof v === "number" ? v : 0);
-        }, 0);
-        const avgEcarts = raceCount > 0 ? Number((gapSum / raceCount).toFixed(2)) : null;
-
-        const h2h = h2hMap.get(item.horse_key) || { w: 0, l: 0, score: 0, details: [] };
-
-        return {
-          origIdx,
-          num: item.num,
-          cheval: h?.name || item.cheval,
-          jokey, entrain, jokeyWin, entrainWin,
-          days, last10Text, strengthScore,
-          avgEcarts,
-          h2hScore: h2h.score,
-          h2hText: `${h2h.w}W - ${h2h.l}L`,
-          h2hDetails: h2h.details
-        };
-      });
-    }
-
-    function renderSortedComparison() {
-      const { key, dir } = compareSort;
-      const factor = dir === "desc" ? -1 : 1;
-
-      const metricVal = (r, k) => {
-        if (k === "jokeyWin") return r.jokeyWin ?? -1;
-        if (k === "entrainWin") return r.entrainWin ?? -1;
-        if (k === "days") return r.days != null ? -r.days : -Infinity;
-        if (k === "avgEcarts") return r.avgEcarts != null ? -r.avgEcarts : -Infinity;
-        if (k === "h2h") return r.h2hScore;
-        return r.strengthScore;
-      };
-
-      const sorted = [...compareRows].sort((a, b) => (metricVal(a, key) - metricVal(b, key)) * factor * -1);
-
-      const top3 = [...sorted]
-        .map((r, i) => ({ i, v: metricVal(r, key) }))
-        .filter((x) => Number.isFinite(x.v) && x.v > -Infinity)
-        .sort((a, b) => b.v - a.v);
-      const clsMap = new Map();
-      if (top3[0]) clsMap.set(top3[0].i, "rank-1");
-      if (top3[1]) clsMap.set(top3[1].i, "rank-2");
-      if (top3[2]) clsMap.set(top3[2].i, "rank-3");
-
-      const lowest4 = compareRows
-        .filter((r) => typeof r.avgEcarts === "number" && Number.isFinite(r.avgEcarts))
-        .sort((a, b) => a.avgEcarts - b.avgEcarts)
-        .slice(0, 4);
-      const gapRankMap = new Map();
-      lowest4.forEach((r, i) => gapRankMap.set(r.origIdx, `gap-top-${i + 1}`));
-
-      document.getElementById("bulkCompareBody").innerHTML = sorted.map((r, idx) => {
-        const gapCellCls = gapRankMap.get(r.origIdx) || (r.avgEcarts != null && r.avgEcarts >= 15 ? "pos-high" : "");
-        const h2hHtml = r.h2hDetails.length
-          ? `<div class="h2h-inline"><strong>${r.h2hText}</strong><div class="h2h-box">${
-              r.h2hDetails.map((d) => `<span class="h2h-chip ${d.cls}">${d.text}</span>`).join("")
-            }</div></div>`
-          : `<span class="muted">-</span>`;
-
-        return `
-          <tr class="${clsMap.get(idx) || ""}">
-            <td>${r.num}</td>
-            <td><strong>${r.cheval}</strong>${formatDaysBadge(r.days)}</td>
-            <td>${r.jokeyWin != null ? `${r.jokeyWin.toFixed(0)}%` : "-"} <span class="muted">(${r.jokey})</span></td>
-            <td>${r.entrainWin != null ? `${r.entrainWin.toFixed(0)}%` : "-"} <span class="muted">(${r.entrain})</span></td>
-            <td>${r.days != null ? `${r.days}j` : "-"}</td>
-            <td>${r.last10Text}</td>
-            <td class="${gapCellCls}">${r.avgEcarts != null ? r.avgEcarts.toFixed(2) : "-"}</td>
-            <td>${h2hHtml}</td>
-          </tr>`;
-      }).join("") || `<tr><td colspan="8" class="muted">Collez la liste des partants puis cliquez sur "Analyser &amp; Comparer".</td></tr>`;
-
-      for (const k of ["jokeyWin", "entrainWin", "days", "avgRank", "avgEcarts", "h2h"]) {
-        const el = document.getElementById(`arr-${k}`);
-        if (!el) continue;
-        el.textContent = key === k ? (dir === "desc" ? "▼" : "▲") : "↕";
-      }
-    }
-
-    function renderAll() {
-      const q = searchInput.value.trim().toLowerCase();
-      const filtered = state.horses.filter((h) => {
-        if (!q) return true;
-        return h.name.toLowerCase().includes(q) ||
-          (h.races || []).some((r) => (r.hipp || "").toLowerCase().includes(q) || (r.entrain || "").toLowerCase().includes(q));
-      });
-      const totalRaces = state.horses.reduce((s, h) => s + (h.races?.length || 0), 0);
-      document.getElementById("statHorses").textContent = String(state.horses.length);
-      document.getElementById("statRaces").textContent = String(totalRaces);
-      document.getElementById("statFiles").textContent = String(Object.keys(state.imported_files || {}).length);
-      document.getElementById("statUpdated").textContent = state.generated_at || "-";
-
-      horsesBody.innerHTML = filtered.map((h, idx) => {
-        const races = sortRacesDesc(h.races || []);
-        const last = races[0] || {};
-        const sel = h.horse_key === selectedHorseKey ? "selected" : "";
-        return `
-          <tr class="clickable ${sel}" data-hk="${h.horse_key}">
-            <td>${idx + 1}</td>
-            <td><strong>${h.name}</strong></td>
-            <td>${races.length}</td>
-            <td>${last.date || "-"}</td>
-            <td>${last.hipp || "-"}</td>
-            <td>${last.post_part || "-"}</td>
-            <td>${last.jokey || "-"}</td>
-          </tr>`;
-      }).join("") || `<tr><td colspan="7" class="muted">Aucun enregistrement.</td></tr>`;
-
-      if (!selectedHorseKey || !filtered.some((h) => h.horse_key === selectedHorseKey)) {
-        selectedHorseKey = filtered[0]?.horse_key || null;
-      }
-      renderRaces();
-    }
-
-    function renderRaces() {
-      const horse = state.horses.find((h) => h.horse_key === selectedHorseKey);
-      if (!horse) {
-        document.getElementById("racesTitle").textContent = "Historique du cheval";
-        document.getElementById("raceUidPreview").textContent = "";
-        racesBody.innerHTML = `<tr><td colspan="11" class="muted">Sélectionnez un cheval.</td></tr>`;
-        return;
-      }
-      const races = sortRacesDesc(horse.races || []);
-      document.getElementById("racesTitle").textContent = `Historique : ${horse.name}`;
-      document.getElementById("raceUidPreview").textContent = `NOMBRE COURSE: ${races.length}`;
-      racesBody.innerHTML = races.map((r) => `
+      el.historyBody.innerHTML = flat.slice(0, 300).map(({ name, r }) => `
         <tr>
+          <td>${r.date || "-"}</td>
+          <td>${r.hipp || "-"}</td>
+          <td>${r.prix || "-"}</td>
+          <td><strong>${name}</strong></td>
           <td>${r.num || "-"}</td>
-          <td><strong>${r.prix || r.race_code || "-"}</strong></td>
-          <td><strong>${r.cheval || horse.name}</strong></td>
-          <td>${r.jokey || "-"}</td>
-          <td>${r.entrain || "-"}</td>
           <td>${r.post_part || "-"}</td>
           <td>${r.total_ecarts || "-"}</td>
           <td>${r.time_arr || "-"}</td>
-          <td>${r.date || "-"}</td>
-          <td>${r.hipp || "-"}</td>
-          <td>${races.length}</td>
-        </tr>`).join("");
+          <td>${r.jokey || "-"}</td>
+          <td>${r.entrain || "-"}</td>
+        </tr>
+      `).join("") || `<tr><td colspan="10">Aucune donnée enregistrée.</td></tr>`;
     }
 
-    document.querySelectorAll("th.sortable[data-sort]").forEach((th) => {
-      th.addEventListener("click", () => {
-        const key = th.dataset.sort;
-        compareSort = compareSort.key === key
-          ? { key, dir: compareSort.dir === "desc" ? "asc" : "desc" }
-          : { key, dir: "desc" };
-        renderSortedComparison();
+    function runComparison() {
+      const names = el.compareInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!names.length) {
+        el.compareBody.innerHTML = `<tr><td colspan="6">Entrez au moins un nom de cheval.</td></tr>`;
+        return;
+      }
+
+      const rows = names.map((raw) => {
+        const key = normKey(raw);
+        const entry = state.horses[key];
+        const races = [...(entry?.races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
+        const wins = races.filter((r) => /^1\//.test(r.post_part || "") || Number(r.gap_num) === 0).length;
+        const gaps = races.map((r) => Number(r.gap_num)).filter((n) => Number.isFinite(n) && n < 99);
+        const avgGap = gaps.length ? (gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2) : "-";
+        const last = races[0];
+        return {
+          name: entry?.name || raw.toUpperCase(),
+          count: races.length,
+          wins,
+          avgGap,
+          lastRace: last ? `${last.date} (${last.hipp} - ${last.post_part})` : "Non trouvé",
+          lastJockey: last?.jokey || "-"
+        };
       });
-    });
 
-    document.getElementById("toggleH2hBtn").addEventListener("click", (e) => {
-      hideH2hDetails = !hideH2hDetails;
-      document.body.classList.toggle("hide-h2h-details", hideH2hDetails);
-      e.target.textContent = hideH2hDetails ? "Afficher détails H2H" : "Masquer détails H2H";
-    });
+      el.compareBody.innerHTML = rows.map((r) => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td>${r.count}</td>
+          <td>${r.wins}</td>
+          <td>${r.avgGap}</td>
+          <td>${r.lastRace}</td>
+          <td>${r.lastJockey}</td>
+        </tr>
+      `).join("");
+    }
 
-    document.getElementById("pdfInput").addEventListener("change", async (e) => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length) return;
-      const force = document.getElementById("forceReimport").checked;
-      let added = 0, updated = 0, ok = 0, skipped = 0, totalRows = 0;
-      for (const f of files) {
-        const hash = await sha256Hex(f);
-        if (!force && state.imported_files[hash]) { skipped++; continue; }
-        const rows = await parseSorecPdf(f);
-        totalRows += rows.length;
-        const res = mergeRows(rows, force);
-        added += res.added; updated += res.updated;
-        state.imported_files[hash] = { name: f.name, imported_at: new Date().toISOString().slice(0, 19), count: rows.length };
-        ok++;
-      }
-      await saveDb(); renderAll();
-      statusEl.textContent = `${ok} PDF traité(s) (${skipped} ignoré(s), ${totalRows} lignes lues) — +${added} ajouté(s), ${updated} mis à jour.`;
+    el.pdfInput.addEventListener("change", (e) => {
+      handlePdfFiles(e.target.files);
       e.target.value = "";
     });
 
-    document.getElementById("importRawBtn").addEventListener("click", async () => {
-      const raw = document.getElementById("rawPasteInput").value;
-      let rows = parseCompactHistoryText(raw);
-      if (!rows.length) rows = parseSorecText(raw);
-      const res = mergeRows(rows, true);
-      await saveDb(); renderAll();
-      statusEl.textContent = `Texte importé : ${rows.length} ligne(s) (+${res.added}, ${res.updated} maj).`;
+    el.importCompactBtn.addEventListener("click", () => {
+      const rows = parseCompactText(el.compactInput.value);
+      const { added, skipped } = upsertRows(rows, el.forceReimport.checked);
+      renderHistory();
+      setStatus(`Texte compact: +${added} ajoutées, ${skipped} ignorées.`, added > 0 ? "ok" : "err");
     });
 
-    document.getElementById("clearPasteBtn").addEventListener("click", () => { document.getElementById("rawPasteInput").value = ""; });
-    document.getElementById("parseCompareBtn").addEventListener("click", () => { buildCompareRows(); renderSortedComparison(); });
-    document.getElementById("clearCompareBtn").addEventListener("click", () => { document.getElementById("bulkEntriesInput").value = ""; compareRows = []; renderSortedComparison(); });
+    el.compareBtn.addEventListener("click", runComparison);
+    el.searchHorse.addEventListener("input", renderHistory);
 
-    document.getElementById("jsonInput").addEventListener("change", async (e) => {
-      let added = 0;
-      for (const f of Array.from(e.target.files || [])) {
-        const data = JSON.parse(await f.text());
-        if (Array.isArray(data.horses)) {
-          const flat = data.horses.flatMap((h) => (h.races || []).map((r) => ({ name: h.name, horse_key: h.horse_key || normKey(h.name), race: r })));
-          added += mergeRows(flat, false).added;
-        }
-        if (data.imported_files) state.imported_files = { ...data.imported_files, ...state.imported_files };
-      }
-      await saveDb(); renderAll();
-      statusEl.textContent = `JSON importé (+${added} course(s)).`;
-      e.target.value = "";
-    });
-
-    document.getElementById("exportJsonBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
+    el.exportJsonBtn.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state.horses, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "sorec_db_ma.json";
+      a.href = url;
+      a.download = "sorec_historique.json";
       a.click();
+      URL.revokeObjectURL(url);
     });
 
-    document.getElementById("clearBtn").addEventListener("click", async () => {
-      state.horses = []; state.imported_files = {}; selectedHorseKey = null;
-      await saveDb(); renderAll();
-      statusEl.textContent = "Base SOREC effacée.";
+    el.jsonInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (typeof data !== "object" || !data) throw new Error("JSON invalide");
+        for (const [k, v] of Object.entries(data)) {
+          const key = normKey(k);
+          if (!state.horses[key]) state.horses[key] = { name: v?.name || k, races: [] };
+          for (const r of (v?.races || [])) {
+            if (!state.horses[key].races.some((x) => x.race_uid === r.race_uid)) {
+              state.horses[key].races.push(r);
+            }
+          }
+        }
+        saveDb();
+        renderHistory();
+        setStatus("Import JSON réussi.", "ok");
+      } catch (err) {
+        setStatus(`Erreur JSON: ${err?.message || err}`, "err");
+      }
+      e.target.value = "";
     });
 
-    searchInput.addEventListener("input", renderAll);
-    horsesBody.addEventListener("click", (e) => {
-      const tr = e.target.closest("tr[data-hk]");
-      if (!tr) return;
-      selectedHorseKey = tr.dataset.hk;
-      renderAll();
+    el.clearDbBtn.addEventListener("click", () => {
+      if (!confirm("Supprimer toute la base locale ?")) return;
+      state.horses = {};
+      saveDb();
+      renderHistory();
+      setStatus("Base locale vidée.", "ok");
     });
 
-    await loadDb();
-    renderAll();
-    renderSortedComparison();
+    updateStats();
+    renderHistory();
   </script>
 </body>
 </html>
