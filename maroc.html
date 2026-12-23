@@ -33,7 +33,7 @@
     textarea { width: 100%; min-height: 105px; font-family: monospace; font-size: 12px; }
     .table-wrap { overflow-x: auto; max-height: 500px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
     th { background: var(--card-2); color: #cbd5e1; position: sticky; top: 0; z-index: 1; }
     th.sortable { cursor: pointer; user-select: none; }
     th.sortable:hover { color: #5eead4; }
@@ -52,14 +52,16 @@
     .gap-top-3 { background: rgba(59, 130, 246, 0.28); color: #93c5fd; font-weight: 800; border-radius: 6px; }
     .gap-top-4 { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; font-weight: 800; border-radius: 6px; }
 
-    /* شارات H2H التفصيلية */
-    .h2h-box { display: flex; flex-wrap: wrap; gap: 4px; max-width: 360px; white-space: normal; }
-    .h2h-chip { display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.3; }
+    /* شارات H2H أفقية مضغوطة */
+    .h2h-inline { display: inline-flex; align-items: center; gap: 6px; max-width: 440px; }
+    .h2h-box { display: inline-flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; max-width: 340px; padding-bottom: 2px; scrollbar-width: thin; }
+    .h2h-chip { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.25; flex-shrink: 0; }
     .h2h-win-lg { background: rgba(250, 204, 21, 0.30); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.65); }
     .h2h-win-md { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.65); }
     .h2h-win-sm { background: rgba(59, 130, 246, 0.28); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.65); }
     .h2h-loss-sm { background: rgba(248, 113, 113, 0.24); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.55); }
     .h2h-loss-lg { background: rgba(127, 29, 29, 0.72); color: #fecaca; border: 1px solid rgba(220, 38, 38, 0.8); }
+    body.hide-h2h-details .h2h-box { display: none; }
   </style>
 </head>
 <body>
@@ -69,7 +71,7 @@
       <div class="top">
         <div>
           <h1>SOREC — Historique &amp; Comparaison (MA)</h1>
-          <div class="muted">Base locale indépendante • Texte Compact (avec/sans date) + PDF SOREC + Écarts précis (LOIN=20, Vainqueur=-) + H2H détaillé</div>
+          <div class="muted">Base locale indépendante • Texte Compact (avec/sans date) + PDF SOREC + Écarts précis (LOIN=20, Vainqueur=-) + H2H horizontal</div>
         </div>
         <div class="actions">
           <label class="btn btn-primary">
@@ -106,6 +108,7 @@
         <h2>Comparaison avant départ (Tri : du plus fort au plus faible)</h2>
         <div class="actions">
           <button id="parseCompareBtn" class="btn btn-primary" type="button">Analyser &amp; Comparer</button>
+          <button id="toggleH2hBtn" class="btn" type="button">Masquer détails H2H</button>
           <button id="clearCompareBtn" class="btn" type="button">Vider</button>
         </div>
       </div>
@@ -164,6 +167,7 @@
           <thead>
             <tr>
               <th>N°</th>
+              <th>PRIX</th>
               <th>CHEVAL</th>
               <th>JOKEY</th>
               <th>ENTRAIN</th>
@@ -212,6 +216,7 @@
     let selectedHorseKey = null;
     let compareRows = [];
     let compareSort = { key: "avgRank", dir: "desc" };
+    let hideH2hDetails = false;
 
     const statusEl = document.getElementById("status");
     const horsesBody = document.getElementById("horsesBody");
@@ -406,7 +411,7 @@
           horse_key: normKey(cheval),
           race: {
             race_uid: `HIST|${date_iso || "NODATE"}|${hipp}|${raceCode}|${normKey(cheval)}`,
-            num: "-", cheval, jokey, entrain, post_part,
+            num: "-", prix: raceCode, cheval, jokey, entrain, post_part,
             total_ecarts: ecartsTail || (parseRankFromPost(post_part) === 1 ? "0" : "-"),
             gap_num: gapNum,
             time_arr, date, date_iso, hipp, race_code: raceCode, distance
@@ -422,12 +427,14 @@
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
       const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:\s*(\d+)/i);
       const durM = compact.match(/Dur[eé]e\s+de\s+Parcours[\s\S]{0,60}?(\d{2}:\d{2}[:.]\d{2})/i);
+      const prixM = compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
       return {
         hipp: hippM ? hippM[1].trim().toUpperCase() : "MAROC",
         date: dateM ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : "-",
         date_iso: dateM ? `${dateM[3]}-${dateM[2]}-${dateM[1]}` : "",
         partants: partM ? Number(partM[1]) : null,
-        time_arr: durM ? durM[1].replace(/:(\d{2})$/, ".$1") : "-"
+        time_arr: durM ? durM[1].replace(/:(\d{2})$/, ".$1") : "-",
+        prix: prixM ? prixM[1] : "-"
       };
     }
 
@@ -475,9 +482,9 @@
           horse_key: normKey(cheval),
           race: {
             race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${normKey(cheval)}`,
-            num: numPmu, cheval, jokey, entrain, post_part,
+            num: numPmu, prix: meta.prix, cheval, jokey, entrain, post_part,
             total_ecarts: totalEcarts, gap_num,
-            time_arr: meta.time_arr, date: meta.date, date_iso: meta.date_iso, hipp: meta.hipp
+            time_arr: meta.time_arr, date: meta.date, date_iso: meta.date_iso, hipp: meta.hipp, race_code: meta.prix
           }
         });
       }
@@ -560,7 +567,7 @@
       for (const hk of keys) {
         const h = index.get(hk);
         for (const r of h?.races || []) {
-          const rk = `${r.date_iso || ""}|${r.hipp}|${r.race_code || ""}`;
+          const rk = `${r.date_iso || ""}|${r.hipp}|${r.race_code || r.prix || ""}`;
           const rank = parseRankFromPost(r.post_part);
           if (rank == null) continue;
           const list = raceMap.get(rk) || [];
@@ -630,7 +637,6 @@
         const avgRank = ranks.length ? ranks.reduce((a, b) => a + b, 0) / ranks.length : null;
         const strengthScore = avgRank != null ? 100 / avgRank : -1;
 
-        // متوسط جمع الفجوات = مجموع الفجوات / عدد السباقات الفعلية
         const gapSum = last10Races.reduce((acc, r) => {
           const v = getRaceGapValue(r);
           return acc + (typeof v === "number" ? v : 0);
@@ -677,7 +683,6 @@
       if (top3[1]) clsMap.set(top3[1].i, "rank-2");
       if (top3[2]) clsMap.set(top3[2].i, "rank-3");
 
-      // تلوين أقل 4 قيم في MOY. ECARTS (ثابتة حسب origIdx)
       const lowest4 = compareRows
         .filter((r) => typeof r.avgEcarts === "number" && Number.isFinite(r.avgEcarts))
         .sort((a, b) => a.avgEcarts - b.avgEcarts)
@@ -688,9 +693,9 @@
       document.getElementById("bulkCompareBody").innerHTML = sorted.map((r, idx) => {
         const gapCellCls = gapRankMap.get(r.origIdx) || (r.avgEcarts != null && r.avgEcarts >= 15 ? "pos-high" : "");
         const h2hHtml = r.h2hDetails.length
-          ? `<div class="muted" style="margin-bottom:3px;"><strong>${r.h2hText}</strong></div><div class="h2h-box">${
-              r.h2hDetails.slice(0, 8).map((d) => `<span class="h2h-chip ${d.cls}">${d.text}</span>`).join("")
-            }</div>`
+          ? `<div class="h2h-inline"><strong>${r.h2hText}</strong><div class="h2h-box">${
+              r.h2hDetails.map((d) => `<span class="h2h-chip ${d.cls}">${d.text}</span>`).join("")
+            }</div></div>`
           : `<span class="muted">-</span>`;
 
         return `
@@ -753,7 +758,7 @@
       if (!horse) {
         document.getElementById("racesTitle").textContent = "Historique du cheval";
         document.getElementById("raceUidPreview").textContent = "";
-        racesBody.innerHTML = `<tr><td colspan="10" class="muted">Sélectionnez un cheval.</td></tr>`;
+        racesBody.innerHTML = `<tr><td colspan="11" class="muted">Sélectionnez un cheval.</td></tr>`;
         return;
       }
       const races = sortRacesDesc(horse.races || []);
@@ -762,6 +767,7 @@
       racesBody.innerHTML = races.map((r) => `
         <tr>
           <td>${r.num || "-"}</td>
+          <td><strong>${r.prix || r.race_code || "-"}</strong></td>
           <td><strong>${r.cheval || horse.name}</strong></td>
           <td>${r.jokey || "-"}</td>
           <td>${r.entrain || "-"}</td>
@@ -782,6 +788,12 @@
           : { key, dir: "desc" };
         renderSortedComparison();
       });
+    });
+
+    document.getElementById("toggleH2hBtn").addEventListener("click", (e) => {
+      hideH2hDetails = !hideH2hDetails;
+      document.body.classList.toggle("hide-h2h-details", hideH2hDetails);
+      e.target.textContent = hideH2hDetails ? "Afficher détails H2H" : "Masquer détails H2H";
     });
 
     document.getElementById("pdfInput").addEventListener("change", async (e) => {
