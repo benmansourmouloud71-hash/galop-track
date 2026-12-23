@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC Historique & Comparaison</title>
+  <title>SOREC Historique & Comparaison (Unifié)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -13,7 +13,6 @@
       --muted: #94a3b8;
       --accent: #38bdf8;
       --ok: #22c55e;
-      --warn: #f59e0b;
       --err: #ef4444;
       --border: #334155;
     }
@@ -49,7 +48,7 @@
     button.secondary { background: #334155; color: var(--text); }
     button.danger { background: #7f1d1d; color: #fecaca; }
     input[type="file"] { display: none; }
-    input[type="text"], textarea, select {
+    input[type="text"], textarea {
       width: 100%;
       background: var(--panel-2);
       color: var(--text);
@@ -66,8 +65,9 @@
       background: var(--panel-2);
       border: 1px solid var(--border);
       color: var(--muted);
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       white-space: pre-wrap;
+      word-break: break-word;
     }
     .status.ok { border-color: var(--ok); color: #bbf7d0; }
     .status.err { border-color: var(--err); color: #fecaca; }
@@ -76,13 +76,13 @@
     th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
     th { color: var(--accent); background: var(--panel-2); position: sticky; top: 0; }
     .table-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
-    .pill { padding: 2px 8px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); font-size: 0.8rem; }
+    .pill { padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); font-size: 0.82rem; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="card">
-      <h1>SOREC Historique & Comparaison (Version Complète)</h1>
+      <h1>SOREC Historique & Comparaison</h1>
       <div class="row">
         <label class="btn" for="pdfInput">Importer PDF SOREC</label>
         <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
@@ -112,7 +112,7 @@
         <textarea id="compareInput" placeholder="Collez les noms des chevaux (un par ligne, ex: BARDA FAL&#10;SHARPA FAL&#10;FIZAN)"></textarea>
         <div class="row" style="margin-top: 10px;">
           <button id="compareBtn" type="button">Comparer</button>
-          <input id="searchHorse" type="text" placeholder="Filtrer la base par cheval / hippodrome / prix..." style="max-width: 280px;" />
+          <input id="searchHorse" type="text" placeholder="Filtrer la base par cheval / hippodrome / prix..." style="max-width: 300px;" />
         </div>
       </div>
     </div>
@@ -274,7 +274,7 @@
 
       const lines = [];
       for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
-        const line = lines.find((l) => Math.abs(l.y - it.y) <= 14);
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= 18);
         if (line) line.items.push(it);
         else lines.push({ y: it.y, items: [it] });
       }
@@ -282,24 +282,24 @@
       const rows = [];
       for (const line of lines) {
         line.items.sort((a, b) => a.x - b.x);
-        const lineText = line.items.map((i) => i.str).join(" ");
+        const lineText = line.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
         if (!/\bPartant\b/i.test(lineText)) continue;
+        if (NOISE_LINE_RE.test(lineText)) continue;
 
-        const stateIdx = line.items.findIndex((i) => /^Partant$/i.test(i.str.trim()));
-        const left = stateIdx !== -1 ? line.items.slice(0, stateIdx) : line.items;
-        const right = stateIdx !== -1 ? line.items.slice(stateIdx + 1) : [];
+        const parts = lineText.split(/\s+Partant\s+/i);
+        const leftText = parts[0] || "";
+        const rightText = parts[1] || "";
 
-        const chevalCandidates = left
-          .map((i) => i.str.trim())
-          .filter((s) => /^[A-ZÀ-ÿ][A-ZÀ-ÿ'\- ]{1,}$/.test(s) && !/^(PN°|Partant|Etat|Motif)$/i.test(s));
-        const cheval = chevalCandidates.join(" ").replace(/\s+/g, " ").trim();
-        if (!cheval || cheval.length > 40 || NOISE_LINE_RE.test(cheval)) continue;
+        const chevalMatch = leftText.match(/([A-ZÀ-ÿ][A-ZÀ-ÿ0-9'\- ]{1,35}?)(?=\s+\d+\s*$|$)/);
+        const cheval = (chevalMatch ? chevalMatch[1] : leftText)
+          .replace(/^\d+\s+\d+\s*/, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        if (!cheval || cheval.length < 2) continue;
 
-        const nums = left.map((i) => i.str.trim()).filter((s) => /^\d{1,2}$/.test(s));
         const rankNum = rows.length + 1;
-        const numPmu = nums.length >= 2 ? nums[1] : (nums[0] || "-");
-
-        const rightText = right.map((i) => i.str).join(" ");
+        const numMatch = leftText.match(/\b(\d{1,2})\b/);
+        const numPmu = numMatch ? numMatch[1] : "-";
         const ecartM = rightText.match(/\b(0|ENCOL|\d+(?:\s+\d+\/\d+|\s*\/\s*\d+)?L|LOIN)\b/i);
         const totalEcarts = ecartM ? ecartM[1].replace(/\s+/g, " ").toUpperCase() : (rankNum === 1 ? "0" : "-");
         const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
@@ -392,9 +392,16 @@
           totalAdded += added;
           totalSkipped += skipped;
           logs.push(`${file.name}: ${rows.length} lignes détectées, +${added} ajoutées, ${skipped} ignorées`);
+          if (!rows.length) {
+            const sample = allItems.slice(0, 25).map((i) => i.str).join(" | ");
+            logs.push(`DEBUG [${file.name}]: ${sample || "(aucun texte extrait)"}`);
+          }
         }
         renderHistory();
-        setStatus(`Terminé (+${totalAdded} ajoutées, ${totalSkipped} doublons).\n` + logs.join("\n"), totalAdded > 0 ? "ok" : "err");
+        setStatus(
+          `Terminé (+${totalAdded} ajoutées, ${totalSkipped} doublons).\n` + logs.join("\n"),
+          totalAdded > 0 ? "ok" : "err"
+        );
       } catch (err) {
         setStatus(`Erreur PDF: ${err?.message || err}`, "err");
       }
