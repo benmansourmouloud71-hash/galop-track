@@ -12,7 +12,7 @@
     }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); padding: 14px; }
-    .wrap { max-width: 1560px; margin: 0 auto; display: grid; gap: 14px; }
+    .wrap { max-width: 1620px; margin: 0 auto; display: grid; gap: 14px; }
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
     .top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
     h1 { margin: 0; font-size: 19px; }
@@ -31,9 +31,9 @@
     input[type="search"], textarea { border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 9px 12px; }
     input[type="search"] { width: min(340px, 100%); }
     textarea { width: 100%; min-height: 105px; font-family: monospace; font-size: 12px; }
-    .table-wrap { overflow-x: auto; max-height: 480px; }
+    .table-wrap { overflow-x: auto; max-height: 500px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+    th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; vertical-align: middle; }
     th { background: var(--card-2); color: #cbd5e1; position: sticky; top: 0; z-index: 1; }
     th.sortable { cursor: pointer; user-select: none; }
     th.sortable:hover { color: #5eead4; }
@@ -44,8 +44,22 @@
     .rank-2 { background: rgba(245, 158, 11, 0.22); border-left: 4px solid #f59e0b; }
     .rank-3 { background: rgba(59, 130, 246, 0.22); border-left: 4px solid #3b82f6; }
     .arrow { color: var(--accent-2); font-size: 11px; margin-left: 4px; }
-    .neg { color: #34d399; font-weight: 700; }
     .pos-high { color: #f87171; font-weight: 600; }
+
+    /* تلوين أقل 4 قيم في MOY. ECARTS */
+    .gap-top-1 { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; font-weight: 800; border-radius: 6px; }
+    .gap-top-2 { background: rgba(245, 158, 11, 0.28); color: #fcd34d; font-weight: 800; border-radius: 6px; }
+    .gap-top-3 { background: rgba(59, 130, 246, 0.28); color: #93c5fd; font-weight: 800; border-radius: 6px; }
+    .gap-top-4 { background: rgba(168, 85, 247, 0.28); color: #d8b4fe; font-weight: 800; border-radius: 6px; }
+
+    /* شارات H2H التفصيلية */
+    .h2h-box { display: flex; flex-wrap: wrap; gap: 4px; max-width: 360px; white-space: normal; }
+    .h2h-chip { display: inline-block; padding: 2px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; line-height: 1.3; }
+    .h2h-win-lg { background: rgba(250, 204, 21, 0.30); color: #fef08a; border: 1px solid rgba(250, 204, 21, 0.65); }
+    .h2h-win-md { background: rgba(16, 185, 129, 0.28); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.65); }
+    .h2h-win-sm { background: rgba(59, 130, 246, 0.28); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.65); }
+    .h2h-loss-sm { background: rgba(248, 113, 113, 0.24); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.55); }
+    .h2h-loss-lg { background: rgba(127, 29, 29, 0.72); color: #fecaca; border: 1px solid rgba(220, 38, 38, 0.8); }
   </style>
 </head>
 <body>
@@ -55,7 +69,7 @@
       <div class="top">
         <div>
           <h1>SOREC — Historique &amp; Comparaison (MA)</h1>
-          <div class="muted">Base locale indépendante • Texte Compact (avec/sans date) + PDF SOREC + Écarts précis (LOIN=20, Vainqueur=-) + H2H</div>
+          <div class="muted">Base locale indépendante • Texte Compact (avec/sans date) + PDF SOREC + Écarts précis (LOIN=20, Vainqueur=-) + H2H détaillé</div>
         </div>
         <div class="actions">
           <label class="btn btn-primary">
@@ -177,7 +191,6 @@
     const STATE_KEY = "main";
     const NOISE_LINE_RE = /^(Pour chevaux|Dotation|Poids de Base|Distance\s*:|Entr[eé]e\s*:|\[Engages|SOREC|Dur[eé]e de Parcours|Soci[eé]t[eé] Royale|D[eé]partement Technique|Edit[eé] le|L[eé]gende|Page\s+\d+|PN°|Cheval|Etat|Motif|Pv[eé]|Dist\.\s*Arriv\.|Proprietaire|Entraineur|Jockey|Nouveau Jockey|PD\(kg\)|PC\(kg\)|PP\(kg\))/i;
 
-    // قاموس الفجوات الدقيق (مع LOIN = 20)
     const GAP_TOKENS = {
       NEZ: 0.05,
       "CTE NEZ": 0.08,
@@ -306,6 +319,12 @@
       return val != null ? Number(val.toFixed(2)) : null;
     }
 
+    function getRaceGapValue(r) {
+      if (typeof r.gap_num === "number" && Number.isFinite(r.gap_num)) return r.gap_num;
+      const parsed = parseGapExpr(r.total_ecarts, r.post_part);
+      return typeof parsed === "number" && Number.isFinite(parsed) ? parsed : null;
+    }
+
     function daysSinceDateIso(dateIso) {
       if (!dateIso || dateIso === "-") return null;
       const m = String(dateIso).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -346,7 +365,6 @@
     function parseCompactHistoryText(rawText) {
       const lines = String(rawText || "").replace(/\r/g, "\n").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
       const rows = [];
-      // يقبل وجود التاريخ أو غيابه (مثل 2015 MEK 1800m)
       const anchorRe = /^(.*?)\s+(\d+\/\d+)(?:\s+(\d{2}\/\d{2}\/\d{2,4}))?\s+(\d+)\s+([A-Z]{2,6})\s+(\d+m)\s+([0-9'"]+)(?:\s+(-?.*))?$/i;
 
       for (const line of lines) {
@@ -536,7 +554,9 @@
 
     function computeH2H(entries, index) {
       const keys = new Set(entries.map((e) => e.horse_key));
+      const nameByKey = new Map(entries.map((e) => [e.horse_key, index.get(e.horse_key)?.name || e.cheval]));
       const raceMap = new Map();
+
       for (const hk of keys) {
         const h = index.get(hk);
         for (const r of h?.races || []) {
@@ -544,18 +564,40 @@
           const rank = parseRankFromPost(r.post_part);
           if (rank == null) continue;
           const list = raceMap.get(rk) || [];
-          list.push({ hk, rank });
+          list.push({ hk, rank, gap: getRaceGapValue(r) });
           raceMap.set(rk, list);
         }
       }
+
       const h2h = new Map();
-      for (const hk of keys) h2h.set(hk, { w: 0, l: 0 });
+      for (const hk of keys) h2h.set(hk, { w: 0, l: 0, score: 0, details: [] });
+
       for (const list of raceMap.values()) {
         for (let i = 0; i < list.length; i++) {
           for (let j = i + 1; j < list.length; j++) {
             const a = list[i], b = list[j];
-            if (a.rank < b.rank) { h2h.get(a.hk).w++; h2h.get(b.hk).l++; }
-            else if (b.rank < a.rank) { h2h.get(b.hk).w++; h2h.get(a.hk).l++; }
+            if (a.rank === b.rank) continue;
+
+            const aWon = a.rank < b.rank;
+            const winner = aWon ? a : b;
+            const loser = aWon ? b : a;
+
+            const diff = (winner.gap != null && loser.gap != null)
+              ? Number((loser.gap - winner.gap).toFixed(2))
+              : Math.max(0.5, loser.rank - winner.rank);
+
+            const winCls = diff >= 10 ? "h2h-win-lg" : diff >= 3 ? "h2h-win-md" : "h2h-win-sm";
+            const lossCls = diff >= 12 ? "h2h-loss-lg" : "h2h-loss-sm";
+
+            const wEntry = h2h.get(winner.hk);
+            wEntry.w++;
+            wEntry.score += diff;
+            wEntry.details.push({ text: `▲ ${nameByKey.get(loser.hk)} (+${diff})`, cls: winCls });
+
+            const lEntry = h2h.get(loser.hk);
+            lEntry.l++;
+            lEntry.score -= diff;
+            lEntry.details.push({ text: `▼ ${nameByKey.get(winner.hk)} (-${diff})`, cls: lossCls });
           }
         }
       }
@@ -568,11 +610,11 @@
       const { jStats, eStats } = computeWinRates();
       const h2hMap = computeH2H(entries, index);
 
-      compareRows = entries.map((item) => {
+      compareRows = entries.map((item, origIdx) => {
         const h = index.get(item.horse_key);
         const races = sortRacesDesc(h?.races || []);
         const last = races[0] || null;
-        const jokey = item.jokey || last?.jockey || last?.jokey || "-";
+        const jokey = item.jokey || last?.jockey || "-";
         const entrain = item.entrain || last?.entrain || "-";
 
         const js = jStats.get(normPerson(jokey));
@@ -582,26 +624,31 @@
 
         const days = last ? daysSinceDateIso(last.date_iso) : null;
         const last10Races = races.slice(0, 10);
+        const raceCount = last10Races.length;
         const last10Text = last10Races.map((r) => r.post_part || "-").join(" - ") || "-";
         const ranks = last10Races.map((r) => parseRankFromPost(r.post_part)).filter((v) => v != null);
         const avgRank = ranks.length ? ranks.reduce((a, b) => a + b, 0) / ranks.length : null;
         const strengthScore = avgRank != null ? 100 / avgRank : -1;
 
-        const gapVals = last10Races
-          .map((r) => (typeof r.gap_num === "number" ? r.gap_num : parseGapExpr(r.total_ecarts, r.post_part)))
-          .filter((v) => v != null);
-        const avgEcarts = gapVals.length ? gapVals.reduce((a, b) => a + b, 0) / gapVals.length : null;
+        // متوسط جمع الفجوات = مجموع الفجوات / عدد السباقات الفعلية
+        const gapSum = last10Races.reduce((acc, r) => {
+          const v = getRaceGapValue(r);
+          return acc + (typeof v === "number" ? v : 0);
+        }, 0);
+        const avgEcarts = raceCount > 0 ? Number((gapSum / raceCount).toFixed(2)) : null;
 
-        const h2h = h2hMap.get(item.horse_key) || { w: 0, l: 0 };
-        const h2hScore = h2h.w - h2h.l;
+        const h2h = h2hMap.get(item.horse_key) || { w: 0, l: 0, score: 0, details: [] };
 
         return {
+          origIdx,
           num: item.num,
           cheval: h?.name || item.cheval,
           jokey, entrain, jokeyWin, entrainWin,
           days, last10Text, strengthScore,
-          avgEcarts, h2hScore,
-          h2hText: `${h2h.w}W - ${h2h.l}L`
+          avgEcarts,
+          h2hScore: h2h.score,
+          h2hText: `${h2h.w}W - ${h2h.l}L`,
+          h2hDetails: h2h.details
         };
       });
     }
@@ -614,7 +661,7 @@
         if (k === "jokeyWin") return r.jokeyWin ?? -1;
         if (k === "entrainWin") return r.entrainWin ?? -1;
         if (k === "days") return r.days != null ? -r.days : -Infinity;
-        if (k === "avgEcarts") return r.avgEcarts != null ? -r.avgEcarts : -Infinity; // الأقل (بما فيه السالب) أقوى
+        if (k === "avgEcarts") return r.avgEcarts != null ? -r.avgEcarts : -Infinity;
         if (k === "h2h") return r.h2hScore;
         return r.strengthScore;
       };
@@ -623,15 +670,29 @@
 
       const top3 = [...sorted]
         .map((r, i) => ({ i, v: metricVal(r, key) }))
-        .filter((x) => Number.isFinite(x.v) && (key === "avgEcarts" ? true : x.v >= -1000))
+        .filter((x) => Number.isFinite(x.v) && x.v > -Infinity)
         .sort((a, b) => b.v - a.v);
       const clsMap = new Map();
       if (top3[0]) clsMap.set(top3[0].i, "rank-1");
       if (top3[1]) clsMap.set(top3[1].i, "rank-2");
       if (top3[2]) clsMap.set(top3[2].i, "rank-3");
 
+      // تلوين أقل 4 قيم في MOY. ECARTS (ثابتة حسب origIdx)
+      const lowest4 = compareRows
+        .filter((r) => typeof r.avgEcarts === "number" && Number.isFinite(r.avgEcarts))
+        .sort((a, b) => a.avgEcarts - b.avgEcarts)
+        .slice(0, 4);
+      const gapRankMap = new Map();
+      lowest4.forEach((r, i) => gapRankMap.set(r.origIdx, `gap-top-${i + 1}`));
+
       document.getElementById("bulkCompareBody").innerHTML = sorted.map((r, idx) => {
-        const gapCls = r.avgEcarts == null ? "" : (r.avgEcarts < 0 ? "neg" : (r.avgEcarts >= 15 ? "pos-high" : ""));
+        const gapCellCls = gapRankMap.get(r.origIdx) || (r.avgEcarts != null && r.avgEcarts >= 15 ? "pos-high" : "");
+        const h2hHtml = r.h2hDetails.length
+          ? `<div class="muted" style="margin-bottom:3px;"><strong>${r.h2hText}</strong></div><div class="h2h-box">${
+              r.h2hDetails.slice(0, 8).map((d) => `<span class="h2h-chip ${d.cls}">${d.text}</span>`).join("")
+            }</div>`
+          : `<span class="muted">-</span>`;
+
         return `
           <tr class="${clsMap.get(idx) || ""}">
             <td>${r.num}</td>
@@ -640,8 +701,8 @@
             <td>${r.entrainWin != null ? `${r.entrainWin.toFixed(0)}%` : "-"} <span class="muted">(${r.entrain})</span></td>
             <td>${r.days != null ? `${r.days}j` : "-"}</td>
             <td>${r.last10Text}</td>
-            <td class="${gapCls}">${r.avgEcarts != null ? r.avgEcarts.toFixed(2) : "-"}</td>
-            <td><strong>${r.h2hText}</strong></td>
+            <td class="${gapCellCls}">${r.avgEcarts != null ? r.avgEcarts.toFixed(2) : "-"}</td>
+            <td>${h2hHtml}</td>
           </tr>`;
       }).join("") || `<tr><td colspan="8" class="muted">Collez la liste des partants puis cliquez sur "Analyser &amp; Comparer".</td></tr>`;
 
