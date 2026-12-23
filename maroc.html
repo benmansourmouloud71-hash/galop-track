@@ -30,7 +30,7 @@
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     input[type="search"], textarea { border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 9px 12px; }
     input[type="search"] { width: min(340px, 100%); }
-    textarea { width: 100%; min-height: 96px; font-family: monospace; font-size: 12px; }
+    textarea { width: 100%; min-height: 110px; font-family: monospace; font-size: 12px; }
     .table-wrap { overflow-x: auto; max-height: 460px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
@@ -45,7 +45,7 @@
       <div class="top">
         <div>
           <h1>SOREC — Historique des Chevaux (MA)</h1>
-          <div class="muted">Base locale indépendante • Import PDF SOREC (colonnes x/y) + Collage texte + SHA-256 + JSON</div>
+          <div class="muted">Base locale indépendante • Import Texte Compact + Import PDF SOREC + SHA-256 + JSON</div>
         </div>
         <div class="actions">
           <label class="btn btn-primary">
@@ -59,13 +59,13 @@
         </div>
       </div>
       <div id="status" class="status"></div>
-      <details style="margin-top:8px;">
-        <summary class="muted">Secours / Diagnostic : texte SOREC</summary>
-        <div style="margin-top:8px;display:grid;gap:8px;">
-          <textarea id="rawPasteInput" placeholder="Coller ici le texte SOREC ou consulter l'extrait du dernier PDF..."></textarea>
-          <div><button id="importRawBtn" class="btn btn-primary" type="button">Importer le texte collé</button></div>
+      <div style="margin-top:10px;display:grid;gap:8px;">
+        <textarea id="rawPasteInput" placeholder="Coller ici vos lignes (ex: MIRA RM L.LAKJAL O. BAJJOU N. 1/10 03/12/26 5455 MEK 1400m 1'43&quot;47 ...) ou un texte SOREC brut..."></textarea>
+        <div class="actions">
+          <button id="importRawBtn" class="btn btn-primary" type="button">Importer le texte collé</button>
+          <button id="clearPasteBtn" class="btn" type="button">Vider la zone</button>
         </div>
-      </details>
+      </div>
     </div>
 
     <div class="stats">
@@ -191,6 +191,65 @@
       return [...(races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
     }
 
+    // 1) المحلل المباشر للنص المختصر (مثل MIRA RM L.LAKJAL O. BAJJOU N. 1/10 03/12/26 5455 MEK 1400m 1'43"47 ...)
+    function parseCompactHistoryText(rawText) {
+      const lines = String(rawText || "")
+        .replace(/\r/g, "\n")
+        .split("\n")
+        .map((l) => l.replace(/\s+/g, " ").trim())
+        .filter(Boolean);
+
+      const rows = [];
+      const rowRe =
+        /^([A-Z0-9' \-]+?)\s+([A-Z]\.[A-ZÀ-ÿ'\-]+)\s+([A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ'\-]+)?\s+[A-Z]\.?)\s+(\d+\/\d+)\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\d+)\s+([A-Z]{2,6})\s+(\d+m)\s+([0-9'"]+)(?:\s+(.*))?$/i;
+
+      for (const line of lines) {
+        const m = line.match(rowRe);
+        if (!m) continue;
+
+        const cheval = m[1].trim();
+        const jokey = m[2].trim();
+        const entrain = m[3].trim();
+        const post_part = m[4].trim();
+        const rawDate = m[5].trim();
+        const raceCode = m[6].trim();
+        const hipp = m[7].trim().toUpperCase();
+        const distance = m[8].trim();
+        const time_arr = m[9].trim();
+        const ecartsTail = (m[10] || "").trim();
+
+        const parts = rawDate.split("/");
+        const dd = parts[0];
+        const mm = parts[1];
+        const yy = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
+        const date = `${dd}/${mm}/${yy}`;
+        const date_iso = `${yy}-${mm}-${dd}`;
+        const total_ecarts = post_part.startsWith("1/") ? "0" : (ecartsTail || "-");
+
+        rows.push({
+          name: cheval,
+          horse_key: normKey(cheval),
+          race: {
+            race_uid: `HIST|${date_iso}|${hipp}|${raceCode}|${normKey(cheval)}`,
+            num: "-",
+            cheval,
+            jokey,
+            entrain,
+            post_part,
+            total_ecarts,
+            time_arr,
+            date,
+            date_iso,
+            hipp,
+            race_code: raceCode,
+            distance
+          }
+        });
+      }
+      return rows;
+    }
+
+    // 2) محلل تقارير SOREC PDF
     function parseHeaderMeta(text) {
       const compact = String(text || "").replace(/\s+/g, " ");
       const hippM = compact.match(/Hippodrome\s*:\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\b|\s+Heure\b|\s+\d{4}-|\n|$)/i);
@@ -223,11 +282,12 @@
     }
 
     function parseSorecFromItems(items) {
-      const meta = parseHeaderMeta(items.map((i) => i.str).join(" "));
+      const fullText = items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
+      const meta = parseHeaderMeta(fullText);
 
       const lines = [];
       for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
-        const line = lines.find((l) => Math.abs(l.y - it.y) <= 4.5);
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= 10);
         if (line) line.items.push(it);
         else lines.push({ y: it.y, items: [it] });
       }
@@ -235,9 +295,6 @@
       const rows = [];
       for (const line of lines) {
         line.items.sort((a, b) => a.x - b.x);
-        const lineText = line.items.map((i) => i.str).join(" ").trim();
-        if (!lineText || NOISE_LINE_RE.test(lineText)) continue;
-
         const stateIdx = line.items.findIndex((i) => /^Partant$/i.test(i.str));
         if (stateIdx === -1) continue;
 
@@ -311,7 +368,6 @@
       }
 
       const rows = parseSorecFromItems(allItems);
-      document.getElementById("rawPasteInput").value = allItems.slice(0, 60).map((i) => i.str).join(" ");
       return rows;
     }
 
@@ -424,11 +480,18 @@
     });
 
     document.getElementById("importRawBtn").addEventListener("click", async () => {
-      const rows = parseSorecText(document.getElementById("rawPasteInput").value);
+      const raw = document.getElementById("rawPasteInput").value;
+      let rows = parseCompactHistoryText(raw);
+      if (!rows.length) rows = parseSorecText(raw);
+
       const res = mergeRows(rows, true);
       await saveDb();
       renderAll();
       statusEl.textContent = `Texte importé : ${rows.length} ligne(s) (+${res.added}, ${res.updated} maj).`;
+    });
+
+    document.getElementById("clearPasteBtn").addEventListener("click", () => {
+      document.getElementById("rawPasteInput").value = "";
     });
 
     document.getElementById("jsonInput").addEventListener("change", async (e) => {
