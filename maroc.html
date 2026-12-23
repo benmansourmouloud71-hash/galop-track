@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC Historique & Comparaison (Unifié)</title>
+  <title>SOREC Historique & Comparaison (Complet)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -101,7 +101,7 @@
     <div class="grid-2">
       <div class="card">
         <h2>Import Texte Compact (1 ligne = 1 course)</h2>
-        <textarea id="compactInput" placeholder="Exemple: 22/12/2026 | KHEMISSET | 4450 | BARDA FAL | 1/7 | 0 | 01:56.75 | SOUFIANE JOUDI | FATMI ECH-CHARTY"></textarea>
+        <textarea id="compactInput" placeholder="Exemple: 21/12/2026 | ANFA | 1462 | CALICE FAL | 1/8 | 0 | 02:08.97 | ZOUHAIR MADIHI | MOURAD ZINOUNE"></textarea>
         <div class="row" style="margin-top: 10px;">
           <button id="importCompactBtn" type="button">Ajouter Texte Compact</button>
         </div>
@@ -109,7 +109,7 @@
 
       <div class="card">
         <h2>Comparaison avant départ</h2>
-        <textarea id="compareInput" placeholder="Collez les noms des chevaux (un par ligne, ex: BARDA FAL&#10;SHARPA FAL&#10;FIZAN)"></textarea>
+        <textarea id="compareInput" placeholder="Collez les noms des chevaux (un par ligne, ex: CALICE FAL&#10;FLAMI GRINE&#10;ENERGIZER FAL)"></textarea>
         <div class="row" style="margin-top: 10px;">
           <button id="compareBtn" type="button">Comparer</button>
           <input id="searchHorse" type="text" placeholder="Filtrer la base par cheval / hippodrome / prix..." style="max-width: 300px;" />
@@ -164,7 +164,7 @@
 
   <script type="module">
     const STORAGE_KEY = "sorec_historique_db_v1";
-    const NOISE_LINE_RE = /^(Soci[eè]t[eé] Royale|D[eé]partement Technique|Edit[eé] le|L[eé]gende|Page \d+|PN°|Cheval|Etat|Motif|P[vvé]|Dist\.?\s*Arriv\.?|Proprietaire|Entraineur|Jockey|CM|Nouveau Jockey|PD\(kg\)|PC\(kg\)|PP\(kg\))$/i;
+    const STOP_WORDS_RE = /^(PN|N|ETAT|MOTIF|PARTANT|CHEVAL|SOC|SOREC|PROPRIETAIRE|ENTRAINEUR|JOCKEY|CM|PD|PC|PP|PVE|DIST|ARRIV|PAGE|LEGENDE|EDITE)$/i;
 
     const state = {
       horses: loadDb(),
@@ -235,7 +235,7 @@
       const names = [];
       let cur = [];
       for (const tok of tokens) {
-        if (/^[A-ZÀ-ÿ'\-]{2,}$/.test(tok) && !/^(PARTANT|ENCOL|LOIN|\d+L?)$/i.test(tok)) {
+        if (/^[A-ZÀ-ÿ'\-]{2,}$/.test(tok) && !/^(PARTANT|ENCOL|LOIN|\d+L?|ASS)$/i.test(tok)) {
           cur.push(tok);
         } else {
           if (cur.length >= 2) names.push(cur.join(" "));
@@ -251,7 +251,7 @@
 
     function parseHeaderMeta(text) {
       const compact = String(text || "").replace(/\s+/g, " ");
-      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\b|\s+Heure\b|\s+\d{4}-|\n|$)/i);
+      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\-]+(?:\s+[A-ZÀ-ÿ\-]+)?)(?=\s+(?:SOREC|Date|Heure|Soci[eè]t[eé]|\d{4}-)|$)/i);
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
       const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
       const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
@@ -274,32 +274,35 @@
 
       const lines = [];
       for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
-        const line = lines.find((l) => Math.abs(l.y - it.y) <= 18);
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= 7);
         if (line) line.items.push(it);
         else lines.push({ y: it.y, items: [it] });
       }
 
       const rows = [];
+      const seenHorses = new Set();
+
       for (const line of lines) {
         line.items.sort((a, b) => a.x - b.x);
         const lineText = line.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
         if (!/\bPartant\b/i.test(lineText)) continue;
-        if (NOISE_LINE_RE.test(lineText)) continue;
 
         const parts = lineText.split(/\s+Partant\s+/i);
-        const leftText = parts[0] || "";
-        const rightText = parts[1] || "";
+        const leftText = (parts[0] || "").trim();
+        const rightText = (parts[1] || "").trim();
 
-        const chevalMatch = leftText.match(/([A-ZÀ-ÿ][A-ZÀ-ÿ0-9'\- ]{1,35}?)(?=\s+\d+\s*$|$)/);
-        const cheval = (chevalMatch ? chevalMatch[1] : leftText)
-          .replace(/^\d+\s+\d+\s*/, "")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (!cheval || cheval.length < 2) continue;
+        const chevalMatches = [...leftText.matchAll(/\b([A-ZÀ-ÿ][A-ZÀ-ÿ'\-]{1,}(?:\s+[A-ZÀ-ÿ'\-]{2,})?)\b/g)]
+          .map((m) => m[1].trim())
+          .filter((s) => !STOP_WORDS_RE.test(normKey(s)));
+
+        const cheval = chevalMatches[chevalMatches.length - 1] || "";
+        const key = normKey(cheval);
+        if (!cheval || key.length < 2 || STOP_WORDS_RE.test(key) || seenHorses.has(key)) continue;
+        seenHorses.add(key);
 
         const rankNum = rows.length + 1;
-        const numMatch = leftText.match(/\b(\d{1,2})\b/);
-        const numPmu = numMatch ? numMatch[1] : "-";
+        const nums = leftText.match(/\b\d{1,2}\b/g) || [];
+        const numPmu = nums[1] || nums[0] || "-";
         const ecartM = rightText.match(/\b(0|ENCOL|\d+(?:\s+\d+\/\d+|\s*\/\s*\d+)?L|LOIN)\b/i);
         const totalEcarts = ecartM ? ecartM[1].replace(/\s+/g, " ").toUpperCase() : (rankNum === 1 ? "0" : "-");
         const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
@@ -308,9 +311,9 @@
 
         rows.push({
           name: cheval,
-          horse_key: normKey(cheval),
+          horse_key: key,
           race: {
-            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${normKey(cheval)}`,
+            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${key}`,
             num: numPmu,
             prix: meta.prix,
             cheval,
