@@ -191,7 +191,7 @@
       return [...(races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
     }
 
-    // 1) المحلل المباشر للنص المختصر (مثل MIRA RM L.LAKJAL O. BAJJOU N. 1/10 03/12/26 5455 MEK 1400m 1'43"47 ...)
+    // 1) المحلل المرن للنص المختصر (مرساة ثابتة: POST/PART + DATE + CODE + HIPP + DIST + TIME)
     function parseCompactHistoryText(rawText) {
       const lines = String(rawText || "")
         .replace(/\r/g, "\n")
@@ -200,28 +200,40 @@
         .filter(Boolean);
 
       const rows = [];
-      const rowRe =
-        /^([A-Z0-9' \-]+?)\s+([A-Z]\.[A-ZÀ-ÿ'\-]+)\s+([A-ZÀ-ÿ'\-]+(?:\s+[A-ZÀ-ÿ'\-]+)?\s+[A-Z]\.?)\s+(\d+\/\d+)\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\d+)\s+([A-Z]{2,6})\s+(\d+m)\s+([0-9'"]+)(?:\s+(.*))?$/i;
+      const anchorRe =
+        /^(.*?)\s+(\d+\/\d+)\s+(\d{2}\/\d{2}\/\d{2,4})\s+(\d+)\s+([A-Z]{2,6})\s+(\d+m)\s+([0-9'"]+)(?:\s+(.*))?$/i;
 
       for (const line of lines) {
-        const m = line.match(rowRe);
+        const m = line.match(anchorRe);
         if (!m) continue;
 
-        const cheval = m[1].trim();
-        const jokey = m[2].trim();
-        const entrain = m[3].trim();
-        const post_part = m[4].trim();
-        const rawDate = m[5].trim();
-        const raceCode = m[6].trim();
-        const hipp = m[7].trim().toUpperCase();
-        const distance = m[8].trim();
-        const time_arr = m[9].trim();
-        const ecartsTail = (m[10] || "").trim();
+        const leftPart = m[1].trim();
+        const post_part = m[2].trim();
+        const rawDate = m[3].trim();
+        const raceCode = m[4].trim();
+        const hipp = m[5].trim().toUpperCase();
+        const distance = m[6].trim();
+        const time_arr = m[7].trim();
+        const ecartsTail = (m[8] || "").trim();
 
-        const parts = rawDate.split("/");
-        const dd = parts[0];
-        const mm = parts[1];
-        const yy = parts[2].length === 2 ? `20${parts[2]}` : parts[2];
+        const tokens = leftPart.split(" ");
+        const jokeyIdx = tokens.findIndex((t, idx) => idx > 0 && /^[A-Z]\.[A-ZÀ-ÿ'\-]+$/i.test(t));
+
+        let cheval = leftPart;
+        let jokey = "-";
+        let entrain = "-";
+
+        if (jokeyIdx !== -1) {
+          cheval = tokens.slice(0, jokeyIdx).join(" ").trim();
+          jokey = tokens[jokeyIdx].trim();
+          entrain = tokens.slice(jokeyIdx + 1).join(" ").trim() || "-";
+        } else if (tokens.length >= 3) {
+          entrain = tokens.slice(-2).join(" ");
+          cheval = tokens.slice(0, -2).join(" ");
+        }
+
+        const [dd, mm, yyRaw] = rawDate.split("/");
+        const yy = yyRaw.length === 2 ? `20${yyRaw}` : yyRaw;
         const date = `${dd}/${mm}/${yy}`;
         const date_iso = `${yy}-${mm}-${dd}`;
         const total_ecarts = post_part.startsWith("1/") ? "0" : (ecartsTail || "-");
@@ -367,8 +379,7 @@
         yOffset += 900;
       }
 
-      const rows = parseSorecFromItems(allItems);
-      return rows;
+      return parseSorecFromItems(allItems);
     }
 
     function mergeRows(rows, force = false) {
