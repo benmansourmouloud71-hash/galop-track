@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC & Courses PDF -> Texte / Historique</title>
+  <title>SOREC & Courses FR PDF -> Texte / Historique (v5)</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -56,9 +56,9 @@
       border-radius: 8px;
       padding: 10px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
     }
-    textarea { min-height: 140px; resize: vertical; }
+    textarea { min-height: 150px; resize: vertical; }
     .status {
       margin-top: 10px;
       padding: 10px 12px;
@@ -83,7 +83,7 @@
 <body>
   <div class="container">
     <div class="card">
-      <h1>SOREC & Courses PDF → Texte / Historique</h1>
+      <h1>SOREC & Courses FR PDF → Texte / Historique (v5)</h1>
       <div class="row">
         <label class="btn" for="pdfInput">Importer PDF (SOREC / FR)</label>
         <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
@@ -95,13 +95,13 @@
         <label class="pill"><input type="checkbox" id="useOcrFallback" /> OCR si PDF sans texte</label>
         <span class="pill" id="statsPill">0 chevaux | 0 courses</span>
       </div>
-      <div id="statusBox" class="status">Prêt. Extraction par coordonnées + détection dynamique des colonnes.</div>
+      <div id="statusBox" class="status">Prêt. Extraction propre + filtrage strict des en-têtes.</div>
     </div>
 
     <div class="grid-2">
       <div class="card">
         <h2>Texte extrait du PDF (inspecter / copier / re-parser)</h2>
-        <textarea id="extractedText" placeholder="Le texte structuré extrait du PDF apparaîtra ici..."></textarea>
+        <textarea id="extractedText" placeholder="Le texte extrait du PDF apparaîtra ici..."></textarea>
         <div class="row" style="margin-top: 10px;">
           <button class="secondary" id="copyTextBtn" type="button">Copier Texte</button>
           <button id="reparseTextBtn" type="button">Analyser ce Texte</button>
@@ -164,11 +164,17 @@
   </div>
 
   <script type="module">
-    const STORAGE_KEY = "sorec_historique_db_v4";
-    const HEADER_TOKENS = new Set([
-      "PN°", "N°", "CHEVAL", "ETAT", "MOTIF", "PVE", "DIST. ARRIV.",
-      "PROPRIETAIRE", "ENTRAINEUR", "JOCKEY", "CM", "NOUVEAU JOCKEY",
-      "PD(KG)", "PC(KG)", "PP(KG)"
+    const STORAGE_KEY = "sorec_historique_db_v5";
+
+    const FORBIDDEN_HORSE_KEYS = new Set([
+      "PN", "N", "P", "CM", "PVE", "PD", "PC", "PP", "PD KG", "PC KG", "PP KG",
+      "ETAT", "MOTIF", "PARTANT", "NON PARTANT", "CHEVAL", "DU CHEVAL", "SOREC",
+      "PROPRIETAIRE", "ENTRAINEUR", "JOCKEY", "NOUVEAU JOCKEY", "DIST ARRIV",
+      "DISTANCE A L ARRIVE", "CHEVAL PRELEVE", "N PMU", "PLACE", "CHANGEMENT MONTE",
+      "POIDS DECLARE", "POIDS CALCULE", "POIDS PORTE", "DEPARTEMENT TECHNIQUE",
+      "SOCIETE ROYALE POUR L ENCOURAGEMENT", "EDITE LE", "LEGENDE", "PAGE",
+      "DOTATION COURSE", "DISTANCE", "ENTREE", "POIDS DE BASE", "HEURE", "DATE COURSE",
+      "HIPPODROME", "ENCOL", "ENC", "CTE", "TETE", "NEZ", "LOIN", "DAI", "ARR", "RET"
     ]);
 
     const state = { horses: loadDb(), pdfjs: null, tesseract: null };
@@ -220,6 +226,18 @@
         .trim();
     }
 
+    function isValidHorseName(name) {
+      const clean = String(name || "").replace(/\s+/g, " ").trim();
+      const key = normKey(clean);
+      if (!clean || key.length < 3 || key.length > 35) return false;
+      if (FORBIDDEN_HORSE_KEYS.has(key)) return false;
+      if (/^\d+(\s*L)?$/i.test(clean)) return false;
+      if (/^(ENCOL|LOIN|NP|DAI|ARR|RET|\d+\/\d+)$/i.test(clean)) return false;
+      if (/\b(KG|DH|PMU|EURO|EUR|PRIX|COURSE|HIPPODROME|DATE|HEURE|PAGE|EDITE)\b/i.test(key)) return false;
+      if (!/[A-ZÀ-ÿ]{3,}/.test(clean)) return false;
+      return true;
+    }
+
     function parseGapExpr(expr, postPart = "") {
       const s = String(expr || "").trim().toUpperCase();
       if (!s || s === "0" || s === "1ER" || /^1\//.test(postPart)) return 0;
@@ -243,28 +261,13 @@
       return lines;
     }
 
-    function detectColumnAnchors(lines) {
-      const anchors = {};
-      for (const l of lines) {
-        for (const it of l.items) {
-          const u = it.str.toUpperCase().replace(/\s+/g, " ").trim();
-          if (u === "CHEVAL" && anchors.cheval == null) anchors.cheval = it.x;
-          if (u === "ETAT" && anchors.etat == null) anchors.etat = it.x;
-          if (/DIST\.?\s*ARRIV/i.test(u) && anchors.dist == null) anchors.dist = it.x;
-          if (/ENTRAINEUR/i.test(u) && anchors.entrain == null) anchors.entrain = it.x;
-          if (/JOCKEY/i.test(u) && anchors.jokey == null) anchors.jokey = it.x;
-        }
-      }
-      return anchors;
-    }
-
     function parseHeaderMeta(text) {
       const compact = String(text || "").replace(/\s+/g, " ");
       const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\-]+(?:\s+[A-ZÀ-ÿ\-]+)?)(?=\s+(?:SOREC|Date|Heure|Soci[eè]t[eé]|\d{4}-)|$)/i);
       const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i) || compact.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
       const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
       const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
-      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\- ]{2,40}/i)
+      const prixM = compact.match(/\b(\d{3,5})\s*-\s*([A-ZÀ-ÿ0-9'’\- ]{2,40})/i)
         || compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
 
       const dateStr = dateM ? (dateM[3] ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : dateM[1]) : "-";
@@ -280,96 +283,24 @@
       };
     }
 
-    function sliceByColumn(items, minX, maxX) {
-      return items
-        .filter((it) => it.x >= minX && it.x < maxX)
-        .map((it) => it.str.trim())
-        .filter(Boolean)
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-    }
-
-    function parseSorecFromItems(items) {
-      const lines = groupItemsIntoLines(items);
-      const anchors = detectColumnAnchors(lines);
-      const formattedLines = lines.map((l) => l.items.map((i) => i.str).join(" | "));
-      const fullText = formattedLines.join("\n");
-      const meta = parseHeaderMeta(fullText);
-
-      const rows = [];
-      const seen = new Set();
-
-      const chevalX = anchors.cheval ?? 90;
-      const etatX = anchors.etat ?? 185;
-      const distX = anchors.dist ?? 265;
-      const entrainX = anchors.entrain ?? 395;
-      const jokeyX = anchors.jokey ?? 475;
-
-      for (const line of lines) {
-        const lineText = line.items.map((i) => i.str).join(" ").trim();
-        if (!/\b(Partant|NP|Non\s*Partant|DAI|ARR|RET)\b/i.test(lineText)) continue;
-
-        const chevalCol = sliceByColumn(line.items, chevalX - 25, etatX - 6);
-        const etatCol = sliceByColumn(line.items, etatX - 6, distX - 10);
-        const distCol = sliceByColumn(line.items, distX - 10, entrainX - 10);
-        const entrainCol = sliceByColumn(line.items, entrainX - 10, jokeyX - 10);
-        const jokeyCol = sliceByColumn(line.items, jokeyX - 10, 9999);
-
-        const cheval = chevalCol.replace(/^\d+\s+/, "").trim();
-        const key = normKey(cheval);
-        if (!cheval || key.length < 2 || HEADER_TOKENS.has(key) || seen.has(key)) continue;
-        seen.add(key);
-
-        const rankNum = rows.length + 1;
-        const leftNums = sliceByColumn(line.items, 0, chevalX - 6).match(/\b\d{1,2}\b/g) || [];
-        const numPmu = leftNums[1] || leftNums[0] || "-";
-        const ecartM = distCol.match(/\b(0|ENCOL|ENC|CTE|LOIN|\d+(?:\s+\d+\/\d+|\s*\/\s*\d+)?L?)\b/i);
-        const totalEcarts = ecartM ? ecartM[1].toUpperCase() : (rankNum === 1 ? "0" : "-");
-        const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
-
-        rows.push({
-          name: cheval,
-          horse_key: key,
-          race: {
-            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${rankNum}|${key}`,
-            num: numPmu,
-            prix: meta.prix,
-            cheval,
-            etat: etatCol || "Partant",
-            jokey: jokeyCol || "-",
-            entrain: entrainCol || "-",
-            post_part,
-            total_ecarts: totalEcarts,
-            gap_num: parseGapExpr(totalEcarts, post_part),
-            time_arr: meta.time_arr,
-            date: meta.date,
-            date_iso: meta.date_iso,
-            hipp: meta.hipp,
-            race_code: meta.prix
-          }
-        });
-      }
-
-      return { rows, fullText };
-    }
-
-    function parseCompactOrText(text) {
-      const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    function parseSmartRaceText(text) {
       const meta = parseHeaderMeta(text);
-      const rows = [];
-      for (const line of lines) {
-        if (line.includes("|") && line.split("|").length >= 4 && !line.includes("Partant")) {
-          const [date, hipp, prix, cheval, postPart, ecart, timeArr, jokey, entrain] = line.split("|").map((s) => s.trim());
+      const rawLines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+
+      // 1) إذا كان النص بصيغة Compact مضبوطة (9 أعمدة مفصولة بـ |)
+      const compactRows = [];
+      for (const line of rawLines) {
+        if (!line.includes("|")) continue;
+        const parts = line.split("|").map((s) => s.trim());
+        if (parts.length >= 4 && /^\d{2}\/\d{2}\/\d{4}$/.test(parts[0]) && isValidHorseName(parts[3])) {
+          const [date, hipp, prix, cheval, postPart, ecart, timeArr, jokey, entrain] = parts;
           const key = normKey(cheval);
-          if (!key || HEADER_TOKENS.has(key)) continue;
-          const dateIso = /^\d{2}\/\d{2}\/\d{4}$/.test(date) ? date.split("/").reverse().join("-") : "";
-          const rankNum = rows.length + 1;
-          rows.push({
+          const dateIso = date.split("/").reverse().join("-");
+          compactRows.push({
             name: cheval.toUpperCase(),
             horse_key: key,
             race: {
-              race_uid: `TXT|${dateIso || date}|${hipp || "MAROC"}|${prix || "-"}|${rankNum}|${key}`,
+              race_uid: `TXT|${dateIso}|${normKey(hipp)}|${prix}|${compactRows.length + 1}|${key}`,
               num: "-",
               prix: prix || "-",
               cheval: cheval.toUpperCase(),
@@ -379,7 +310,7 @@
               total_ecarts: ecart || "-",
               gap_num: parseGapExpr(ecart, postPart),
               time_arr: timeArr || "-",
-              date: date || "-",
+              date,
               date_iso: dateIso,
               hipp: (hipp || "MAROC").toUpperCase(),
               race_code: prix || "-"
@@ -387,16 +318,68 @@
           });
         }
       }
-      if (!rows.length && /\bPartant\b/i.test(text)) {
-        const syntheticItems = [];
-        lines.forEach((l, idx) => {
-          const y = 800 - idx * 14;
-          l.split(/\s*\|\s*/).forEach((seg, cIdx) => {
-            syntheticItems.push({ str: seg.trim(), x: 40 + cIdx * 110, y });
+      if (compactRows.length) return compactRows;
+
+      // 2) تحليل ذكي لنص PDF المستخرج (SOREC / FR)
+      const rows = [];
+      const seen = new Set();
+      const gapsFound = [];
+
+      for (const line of rawLines) {
+        if (/^===\s*/.test(line)) continue;
+        const segs = line.split(/\s*\|\s*/).map((s) => s.trim()).filter(Boolean);
+
+        // جمع الفواصل (0, ENCOL, 3L, 15L, LOIN)
+        for (const s of segs) {
+          if (/^(0|ENCOL|ENC|CTE|LOIN|\d+(?:\s+\d+\/\d+)?L)$/i.test(s)) {
+            gapsFound.push(s.toUpperCase());
+          }
+        }
+
+        // البحث عن أسماء الخيول في الأجزاء التي تحتوي Partant أو أسماء خيول واضحة
+        const hasPartant = /\bPartant\b/i.test(line);
+        for (const s of segs) {
+          const candidate = s.replace(/^\d+\s+/, "").trim();
+          if (!isValidHorseName(candidate)) continue;
+          // استبعاد أسماء الأشخاص التي تحتوي غالباً على 3 كلمات أو أكثر في عمود المدرب/الجوكي إن لم يكن هناك Partant
+          const words = candidate.split(/\s+/);
+          if (!hasPartant && words.length > 3) continue;
+          if (!hasPartant && /\b(STUDIO|STUD|ASS|HARAS|ECURIE)\b/i.test(candidate)) continue;
+          // قبول الخيول التي تنتهي بـ FAL/GRINE/DE/DU أو تظهر في سطر Partant أو ضمن قائمة معروفة
+          const looksLikeHorse = hasPartant || /\b(FAL|GRINE|VAL|STAR|KING|QUEEN|LADY|BOY|GOLD|BLUE|RED|BLACK)\b/i.test(candidate) || words.length <= 2;
+          if (!looksLikeHorse) continue;
+
+          const key = normKey(candidate);
+          if (seen.has(key)) continue;
+          seen.add(key);
+
+          const rankNum = rows.length + 1;
+          const ecart = gapsFound[rankNum - 1] || (rankNum === 1 ? "0" : "-");
+          const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
+
+          rows.push({
+            name: candidate.toUpperCase(),
+            horse_key: key,
+            race: {
+              race_uid: `PDF|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${rankNum}|${key}`,
+              num: "-",
+              prix: meta.prix,
+              cheval: candidate.toUpperCase(),
+              jokey: "-",
+              entrain: "-",
+              post_part,
+              total_ecarts: ecart,
+              gap_num: parseGapExpr(ecart, post_part),
+              time_arr: meta.time_arr,
+              date: meta.date,
+              date_iso: meta.date_iso,
+              hipp: meta.hipp,
+              race_code: meta.prix
+            }
           });
-        });
-        return parseSorecFromItems(syntheticItems).rows;
+        }
       }
+
       return rows;
     }
 
@@ -468,8 +451,11 @@
               allItems = allItems.concat(await runOcrPage(page));
             }
           }
-          const { rows, fullText } = parseSorecFromItems(allItems);
+          const lines = groupItemsIntoLines(allItems);
+          const fullText = lines.map((l) => l.items.map((i) => i.str).join(" | ")).join("\n");
           dumps.push(`=== ${file.name} ===\n${fullText}`);
+
+          const rows = parseSmartRaceText(fullText);
           const { added, skipped } = upsertRows(rows, force);
           totalAdded += added;
           totalSkipped += skipped;
@@ -549,10 +535,10 @@
 
     el.pdfInput.addEventListener("change", (e) => { handlePdfFiles(e.target.files); e.target.value = ""; });
     el.reparseTextBtn.addEventListener("click", () => {
-      const rows = parseCompactOrText(el.extractedText.value);
+      const rows = parseSmartRaceText(el.extractedText.value);
       const { added, skipped } = upsertRows(rows, el.forceReimport.checked);
       renderHistory();
-      setStatus(`Analyse texte: ${rows.length} lignes, +${added} ajoutées, ${skipped} ignorées.`, added > 0 ? "ok" : "err");
+      setStatus(`Analyse intelligente: ${rows.length} chevaux, +${added} ajoutés, ${skipped} ignorés.`, added > 0 ? "ok" : "err");
     });
     el.copyTextBtn.addEventListener("click", async () => {
       await navigator.clipboard?.writeText(el.extractedText.value || "");
