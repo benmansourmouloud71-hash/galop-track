@@ -30,7 +30,7 @@
     .toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-bottom: 10px; }
     input[type="search"], textarea { border-radius: 10px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); padding: 9px 12px; }
     input[type="search"] { width: min(340px, 100%); }
-    textarea { width: 100%; min-height: 90px; font-family: monospace; font-size: 12px; }
+    textarea { width: 100%; min-height: 96px; font-family: monospace; font-size: 12px; }
     .table-wrap { overflow-x: auto; max-height: 460px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th, td { padding: 9px 8px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
@@ -45,7 +45,7 @@
       <div class="top">
         <div>
           <h1>SOREC — Historique des Chevaux (MA)</h1>
-          <div class="muted">Base locale indépendante • Import PDF SOREC + Collage texte + SHA-256 + Export/Import JSON</div>
+          <div class="muted">Base locale indépendante • Import PDF SOREC (colonnes x/y) + Collage texte + SHA-256 + JSON</div>
         </div>
         <div class="actions">
           <label class="btn btn-primary">
@@ -60,9 +60,9 @@
       </div>
       <div id="status" class="status"></div>
       <details style="margin-top:8px;">
-        <summary class="muted">Secours : coller le texte brut d'une course SOREC</summary>
+        <summary class="muted">Secours / Diagnostic : texte SOREC</summary>
         <div style="margin-top:8px;display:grid;gap:8px;">
-          <textarea id="rawPasteInput" placeholder="Coller ici le texte SOREC (Hippodrome :Khemisset ...)"></textarea>
+          <textarea id="rawPasteInput" placeholder="Coller ici le texte SOREC ou consulter l'extrait du dernier PDF..."></textarea>
           <div><button id="importRawBtn" class="btn btn-primary" type="button">Importer le texte collé</button></div>
         </div>
       </details>
@@ -133,6 +133,7 @@
     const DB_NAME = "tracking_v2_ma_sorec_db";
     const STORE_NAME = "state";
     const STATE_KEY = "main";
+    const STATE_WORDS = /^(Partant|Non\s+Partant|Arr[eê]t[eé]|NP)$/i;
 
     const state = { generated_at: "-", imported_files: {}, horses: [] };
     let selectedHorseKey = null;
@@ -190,118 +191,139 @@
       return [...(races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
     }
 
-    function parseSorecText(rawText) {
-      const text = String(rawText || "").replace(/\r/g, "\n");
-      const hippM = text.match(/Hippodrome\s*:\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\s+Course|\n|$)/i);
-      const dateM = text.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-      const partM = text.match(/Partants\s+definitifs\s*:\s*(\d+)/i);
-      const durM = text.match(/Dur[eé]e\s+de\s+Parcours[\s\S]{0,40}?(\d{2}:\d{2}[:.]\d{2})/i);
+    function parseHeaderMeta(text) {
+      const compact = String(text || "").replace(/\s+/g, " ");
+      const hippM = compact.match(/Hippodrome\s*:\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\s+Course|\s+Heure|\n|$)/i);
+      const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
+      const partM = compact.match(/Partants\s+definitifs\s*:\s*(\d+)/i);
+      const durM = compact.match(/Dur[eé]e\s+de\s+Parcours[\s\S]{0,60}?(\d{2}:\d{2}[:.]\d{2})/i);
 
-      const hipp = hippM ? hippM[1].trim().toUpperCase() : "MAROC";
-      const date = dateM ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : "-";
-      const date_iso = dateM ? `${dateM[3]}-${dateM[2]}-${dateM[1]}` : "-";
-      const partants = partM ? Number(partM[1]) : null;
-      const time_arr = durM ? durM[1].replace(/:(\d{2})$/, ".$1") : "-";
+      return {
+        hipp: hippM ? hippM[1].trim().toUpperCase() : "MAROC",
+        date: dateM ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : "-",
+        date_iso: dateM ? `${dateM[3]}-${dateM[2]}-${dateM[1]}` : "-",
+        partants: partM ? Number(partM[1]) : null,
+        time_arr: durM ? durM[1].replace(/:(\d{2})$/, ".$1") : "-"
+      };
+    }
 
-      const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-      const rowRegex = /^(\d{1,2})\s+(\d{1,2})\s+([A-Z0-9' \-]+?)\s+(Partant|Non\s+Partant|Arr[eê]t[eé]|NP)\s+(.*)$/i;
+    function extractPersonNames(restText) {
+      // إزالة الأوزان والأكواد والأرقام والفواصل
+      const cleaned = restText
+        .replace(/\b\d{1,3}(?:[.,]\d+)?\b/g, " ")
+        .replace(/\b(0|ENCOL|\d+L|N|O|A|CM|PD|PC|PP|[-–|])\b/gi, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      // تقسيم تقريبي لأسماء الأشخاص (أحرف كبيرة متتالية)
+      const candidates = cleaned.match(/[A-ZÀ-ÿ][A-ZÀ-ÿ'\- ]{2,35}/g) || [];
+      const names = candidates.map((s) => s.trim()).filter((s) => s.length >= 3);
+      if (names.length >= 3) {
+        return { entrain: names[names.length - 2], jokey: names[names.length - 1] };
+      }
+      if (names.length === 2) {
+        return { entrain: names[0], jokey: names[1] };
+      }
+      if (names.length === 1) {
+        return { entrain: "-", jokey: names[0] };
+      }
+      return { entrain: "-", jokey: "-" };
+    }
+
+    function parseSorecFromItems(items) {
+      const meta = parseHeaderMeta(items.map((i) => i.str).join(" "));
+
+      // تجميع العناصر في صفوف أفقية بمرونة y <= 8
+      const lines = [];
+      for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
+        const line = lines.find((l) => Math.abs(l.y - it.y) <= 8);
+        if (line) line.items.push(it);
+        else lines.push({ y: it.y, items: [it] });
+      }
+
       const rows = [];
-
       for (const line of lines) {
-        const clean = line.replace(/\s+/g, " ").trim();
-        const m = clean.match(rowRegex);
-        if (!m) continue;
+        line.items.sort((a, b) => a.x - b.x);
+        const stateIdx = line.items.findIndex((i) => STATE_WORDS.test(i.str));
+        if (stateIdx === -1) continue;
 
-        const place = m[1];
-        const num_pmu = m[2];
-        const cheval = m[3].trim();
-        const rest = m[5].trim();
+        const left = line.items.slice(0, stateIdx);
+        const right = line.items.slice(stateIdx + 1);
 
-        const ecartM = rest.match(/\b(0|ENCOL|\d+L)\b/i);
-        const total_ecarts = ecartM ? ecartM[1].toUpperCase() : (place === "1" ? "0" : "-");
+        const horseTokens = left.filter((i) => !/^\d{1,2}$/.test(i.str) && !/^PN°$/i.test(i.str));
+        const cheval = horseTokens.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
+        if (!cheval || /^etat$/i.test(cheval) || /^cheval$/i.test(cheval)) continue;
 
-        // Découpage des blocs textuels (propriétaire, entraîneur, jockey) avant les poids décimaux
-        const beforeWeights = rest.split(/\b\d{2}(?:\.\d+)?\b/)[0] || rest;
-        const segments = beforeWeights
-          .replace(/^(?:-\s*|\bO\b\s*|\bN\b\s*|\b(?:0|ENCOL|\d+L)\b\s*)+/gi, "")
-          .replace(/\s+(?:N|O|A)\s*$/i, "")
-          .split(/\s{2,}/)
-          .filter(Boolean);
+        const leftNums = left.filter((i) => /^\d{1,2}$/.test(i.str)).map((i) => i.str);
+        const rankNum = rows.length + 1;
+        const numPmu = leftNums.length ? leftNums[leftNums.length - 1] : "-";
 
-        // Fallback si les espaces multiples ont été réduits à un seul espace
-        let entrain = "-";
-        let jokey = "-";
-        if (segments.length >= 2) {
-          jokey = segments[segments.length - 1].trim();
-          entrain = segments[segments.length - 2].trim();
-        } else {
-          const tokens = beforeWeights
-            .replace(/\b(0|ENCOL|\d+L|N|O|A|-)\b/gi, " ")
-            .replace(/\s+/g, " ")
-            .trim()
-            .split(" ");
-          if (tokens.length >= 2) {
-            jokey = tokens.slice(-2).join(" ");
-            entrain = tokens.slice(0, -2).join(" ") || "-";
-          }
-        }
+        const rightText = right.map((i) => i.str).join(" ");
+        const ecartM = rightText.match(/\b(0|ENCOL|\d+L)\b/i);
+        const totalEcarts = ecartM ? ecartM[1].toUpperCase() : (rankNum === 1 ? "0" : "-");
+        const { entrain, jokey } = extractPersonNames(rightText);
 
         rows.push({
           name: cheval,
           horse_key: normKey(cheval),
           race: {
-            race_uid: `SOREC|${date_iso}|${hipp}|${normKey(cheval)}`,
-            num: num_pmu,
+            race_uid: `SOREC|${meta.date_iso}|${meta.hipp}|${normKey(cheval)}`,
+            num: numPmu,
             cheval,
             jokey,
             entrain,
-            post_part: place && partants ? `${place}/${partants}` : (place || "-"),
-            total_ecarts,
-            time_arr,
-            date,
-            date_iso,
-            hipp
+            post_part: meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum),
+            total_ecarts: totalEcarts,
+            time_arr: meta.time_arr,
+            date: meta.date,
+            date_iso: meta.date_iso,
+            hipp: meta.hipp
           }
         });
       }
       return rows;
     }
 
+    function parseSorecText(rawText) {
+      const lines = String(rawText || "").replace(/\r/g, "\n").split("\n").filter(Boolean);
+      const items = [];
+      lines.forEach((line, li) => {
+        const y = 1000 - li * 16;
+        const parts = line.trim().split(/\s+/);
+        let x = 20;
+        for (const p of parts) {
+          items.push({ str: p, x, y });
+          x += p.length * 7 + 12;
+        }
+      });
+      return parseSorecFromItems(items);
+    }
+
     async function parseSorecPdf(file) {
       const buf = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-      const chunks = [];
+      const allItems = [];
+      let yOffset = 0;
 
       for (let p = 1; p <= pdf.numPages; p++) {
         const page = await pdf.getPage(p);
         const content = await page.getTextContent();
-        const items = content.items
-          .filter((it) => it.str && it.str.trim())
-          .map((it) => ({ str: it.str.trim(), x: it.transform[4], y: it.transform[5] }));
-
-        const lines = [];
-        for (const it of items.sort((a, b) => b.y - a.y || a.x - b.x)) {
-          const line = lines.find((l) => Math.abs(l.y - it.y) <= 4);
-          if (line) line.items.push(it);
-          else lines.push({ y: it.y, items: [it] });
+        for (const it of content.items) {
+          const str = (it.str || "").trim();
+          if (!str) continue;
+          allItems.push({
+            str,
+            x: it.transform[4],
+            y: it.transform[5] - yOffset
+          });
         }
-
-        const pageLines = lines.map((l) => {
-          l.items.sort((a, b) => a.x - b.x);
-          // Conserver une séparation nette quand l'écart horizontal entre colonnes est grand
-          let out = "";
-          let prevEnd = null;
-          for (const it of l.items) {
-            if (prevEnd !== null && it.x - prevEnd > 14) out += "  ";
-            else if (out) out += " ";
-            out += it.str;
-            prevEnd = it.x + it.str.length * 4.5;
-          }
-          return out.trim();
-        });
-        chunks.push(pageLines.join("\n"));
+        yOffset += 900;
       }
-      return parseSorecText(chunks.join("\n"));
+
+      const rows = parseSorecFromItems(allItems);
+      const preview = allItems.slice(0, 60).map((i) => i.str).join(" ");
+      document.getElementById("rawPasteInput").value = preview;
+      return rows;
     }
 
     function mergeRows(rows, force = false) {
@@ -393,12 +415,13 @@
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       const force = document.getElementById("forceReimport").checked;
-      let added = 0, updated = 0, ok = 0, skipped = 0;
+      let added = 0, updated = 0, ok = 0, skipped = 0, totalRows = 0;
 
       for (const f of files) {
         const hash = await sha256Hex(f);
         if (!force && state.imported_files[hash]) { skipped++; continue; }
         const rows = await parseSorecPdf(f);
+        totalRows += rows.length;
         const res = mergeRows(rows, force);
         added += res.added;
         updated += res.updated;
@@ -407,17 +430,16 @@
       }
       await saveDb();
       renderAll();
-      statusEl.textContent = `${ok} PDF traité(s) (${skipped} ignoré(s)) — +${added} ajouté(s), ${updated} mis à jour.`;
+      statusEl.textContent = `${ok} PDF traité(s) (${skipped} ignoré(s), ${totalRows} lignes lues) — +${added} ajouté(s), ${updated} mis à jour.`;
       e.target.value = "";
     });
 
     document.getElementById("importRawBtn").addEventListener("click", async () => {
-      const raw = document.getElementById("rawPasteInput").value;
-      const rows = parseSorecText(raw);
+      const rows = parseSorecText(document.getElementById("rawPasteInput").value);
       const res = mergeRows(rows, true);
       await saveDb();
       renderAll();
-      statusEl.textContent = `Texte importé : ${rows.length} ligne(s) détectée(s) (+${res.added}, ${res.updated} maj).`;
+      statusEl.textContent = `Texte importé : ${rows.length} ligne(s) (+${res.added}, ${res.updated} maj).`;
     });
 
     document.getElementById("jsonInput").addEventListener("change", async (e) => {
