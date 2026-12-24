@@ -1,576 +1,449 @@
 <!DOCTYPE html>
-<html lang="fr" dir="ltr">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SOREC Historique & Comparaison (Unifié)</title>
-  <style>
-    :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --panel-2: #162033;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --err: #ef4444;
-      --border: #334155;
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>V21 SOREC Historique &amp; Comparaison</title>
+<style>
+body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
+.card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
+h1,h2{font-size:1.1rem;margin:0 0 10px}
+button,.btn{background:#38bdf8;color:#061224;border:0;border-radius:8px;padding:9px 14px;font-weight:700;display:inline-block;margin:0 4px 8px 0}
+.sec{background:#334155;color:#fff}.danger{background:#7f1d1d;color:#fecaca}
+input[type=file]{display:none}
+textarea,input[type=text]{box-sizing:border-box;width:100%;background:#162033;color:#fff;border:1px solid #334155;border-radius:8px;padding:10px;margin-bottom:8px}
+textarea{min-height:110px}
+#status{white-space:pre-wrap;word-break:break-word;color:#cbd5e1;font-size:.9rem}
+.wrap{overflow:auto;max-height:380px}
+table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
+th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
+</style></head><body>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V21)</h1>
+<label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
+<label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
+<label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
+<button class="sec" id="export">Exporter JSON</button><button id="garder">💾 Sauvegarder les historiques</button><button class="danger" id="clear">Vider Base</button>
+<label><input type="checkbox" id="force"> Forcer ré-import</label> · <span id="stats"></span>
+<div id="status">Prêt.</div></div>
+<div class="card"><h2>Comparaison avant départ</h2>
+<label>📅 Date du jour <input type="date" id="jourj"></label>
+<textarea id="names" placeholder="Collez la liste : N°  Cheval  Jockey  Entraîneur"></textarea><button id="compare">Comparer</button><button class="danger" id="effacer">🗑 Effacer les partants (course suivante)</button>
+<div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
+<div id="cmpfiche"></div><div id="cmpcom"></div></div>
+<div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
+<div id="rank" style="margin:8px 0;line-height:1.7"></div>
+<p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
+<div class="wrap"><table><thead><tr><th>N°</th><th>Cheval</th><th>Poids</th><th>Jockey</th><th>Entraîneur</th><th>Musique</th><th>Dernière course</th><th>Dist.</th><th>Place</th><th>Écart au 1er (long.)</th><th>H2H (face à face)</th></tr></thead><tbody id="perfs"></tbody></table></div></div>
+<div class="card"><h2>Import Texte Compact (1 ligne = 1 course)</h2>
+<textarea id="compact" placeholder="Date | Hippodrome | Prix | Cheval | Place/Partants | Écart | Durée | Jockey | Entraîneur"></textarea>
+<button id="addCompact">Ajouter Texte Compact</button></div>
+<div class="card"><h2>Tableau unifié des chevaux</h2><input type="text" id="hq" placeholder="Chercher un cheval...">
+<div class="wrap"><table><thead><tr><th>Cheval</th><th>Crs</th><th>V</th><th>Top3</th><th>Date</th><th>Hip.</th><th>Pl.</th><th>Jky</th><th>Entr.</th></tr></thead><tbody id="horses"></tbody></table></div>
+<button class="sec" id="prev">◀</button><span id="pg"></span> <button class="sec" id="next">▶</button></div>
+<div class="card"><h2>Historique Enregistré</h2><input type="text" id="search" placeholder="Filtrer...">
+<div class="wrap"><table><thead><tr><th>Date</th><th>Hip.</th><th>Prix</th><th>Cheval</th><th>N°</th><th>Pl.</th><th>Éc.</th><th>Durée</th><th>Jky</th><th>Entr.</th></tr></thead><tbody id="hist"></tbody></table></div></div>
+<script>
+// PARSER
+function normKey(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim()}
+function gapNum(e,pp){const s=String(e||"").trim().toUpperCase();if(!s||s==="0"||/^1\//.test(pp||""))return 0;if(s.includes("ENCOL"))return .2;if(s.includes("LOIN"))return 20;const m=s.match(/^(\d+)(?:\s+(\d+)\/(\d+))?/);return m?+m[1]+(m[2]?m[2]/m[3]:0):99}
+// items : coordonnées visuelles (x,y depuis le haut), width = page
+function parsePage(items,width){
+  const k=width/842, lines=[];
+  for(const it of [...items].sort((a,b)=>a.y-b.y)){const l=lines.find(l=>Math.abs(l.y-it.y)<=3);l?l.a.push(it):lines.push({y:it.y,a:[it]})}
+  const text=lines.map(l=>l.a.sort((a,b)=>a.x-b.x).map(i=>i.str).join(" ")).join("\n").replace(/[ \t]+/g," ");
+  const get=(re,d="-")=>(text.match(re)||[])[1]||d;
+  const date=get(/Date\s*Course\s*:?\s*(\d\d\/\d\d\/\d{4})/i);
+  const meta={date,date_iso:date==="-"?"":date.split("/").reverse().join("-"),
+    hipp:get(/Hippodrome\s*:?\s*([A-Za-zÀ-ÿ' \-]+?)\s*(?:Date|Heure|\n)/i,"MAROC").toUpperCase(),
+    prix:get(/(?:^|\n)\s*(\d{2,5})\s*-\s*[A-Za-zÀ-ÿ]/),
+    time_arr:get(/(\d\d:\d\d[:.]\d\d)(?!\d)/)};
+  const total=get(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i,"");
+  return items.filter(i=>/^Partant$/i.test(i.str)).map(p=>{
+    const row=items.filter(i=>Math.abs(i.y-p.y)<=9).sort((a,b)=>a.y-b.y||a.x-b.x);
+    const col=(a,b)=>row.filter(i=>{const c=(i.x+i.w/2)/k;return c>=a&&c<b}).map(i=>i.str).join(" ").replace(/\s+/g," ").trim();
+    const place=col(0,44),name=col(61,155),pp=total?place+"/"+total:place;
+    const gap=place==="1"?"0":col(279,319)||"-",nj=col(630,718);
+    return name&&{name,horse_key:normKey(name),race:{...meta,cheval:name,num:col(44,61),post_part:pp,total_ecarts:gap,gap_num:gapNum(gap,pp),
+      entrain:col(416,535)||"-",jokey:(nj&&nj!=="-"?nj:col(535,604))||"-",
+      race_uid:["SOREC",meta.date_iso,meta.hipp,meta.prix,normKey(name)].join("|")}};
+  }).filter(Boolean);
+}
+// PERFS
+const GV={NEZ:.05,"C-TET":.1,"C-TETE":.1,TETE:.2,TTE:.2,"C-ENC":.25,"CTE ENC":.25,ENC:.3,ENCOL:.3,LONGE:1,LONGUE:1};
+const gapVal=t=>t in GV?GV[t]:/^(\d+ )?\d+\/\d+$|^\d+$/.test(t)?t.split(" ").reduce((a,p)=>{const[n,d]=p.split("/");return a+(d?n/d:+n)},0):null;
+// LOIN = 20 ; le vainqueur = moins l'écart du 2e
+const valeur=t=>t==="LOIN"?20:gapVal(t);
+function liste(gaps,partants){
+  const g=String(gaps||"").split(/\s+-\s+/).filter(Boolean);
+  // ligne imprimée repliée : une valeur isolée collée devant la première
+  if(g[0]&&valeur(g[0])===null){
+    const m=g[0].split(" ");
+    for(let i=1;i<m.length;i++){const x=m.slice(0,i).join(" "),y=m.slice(i).join(" ");if(valeur(x)!==null&&valeur(y)!==null){g[0]=y;if(g.length<partants-1)g.push(x);break}}
+  }
+  return g;
+}
+function ecart(gaps,place,partants){
+  const g=liste(gaps,partants),n=Math.max(place-1,1);
+  if(g.length<n||g.length>partants-1||place>partants)return"⚠️";
+  let s=0;for(const t of g.slice(0,n)){const v=valeur(t);if(v===null)return"⚠️";s+=v}
+  return"≈"+(Math.round((place===1?-s:s)*100)/100);
+}
+function parsePerfs(items,width,races){
+  const full=[...items].sort((a,b)=>a.y-b.y||a.x-b.x);
+  const top=full.filter(i=>i.y<full[0].y+22).map(i=>i.str).join(" ").replace(/\s+/g," ");
+  const no=(top.match(/^\s*(\d+)\s*PRIX/)||top.match(/(\d+) PRIX/)||[])[1];
+  const title=(top.match(/PRIX .+?(?= MAR-)/)||["PRIX"])[0],day=(top.match(/MAR-.+?\d{4}/)||[""])[0],declared=+(top.match(/(\d+) partants/)||[])[1]||0;
+  const id=day+" | C"+no+" "+title;const race=races[id]??={declared,horses:[]};
+  const k=width/595,wrap=full.filter(i=>i.x<4*k&&/ - /.test(i.str));
+  const cells=full.filter(i=>!wrap.includes(i)).map(i=>({...i}));
+  for(const w of wrap){const t=cells.find(i=>i.x>=435*k&&Math.abs(i.y-w.y)<=2.5&&/ - /.test(i.str));if(t)t.str+=" "+w.str.replace(/^- /,"- ")}
+  for(let c=0;c<4;c++){
+    const lines=[];
+    for(const it of cells.filter(i=>Math.min(3,Math.floor((i.x+2)/(145*k)))===c)){const l=lines.find(l=>Math.abs(l.y-it.y)<=2.5);l?l.a.push(it):lines.push({y:it.y,a:[it]})}
+    let h=null,p=null;
+    for(const l of lines.sort((a,b)=>a.y-b.y)){
+      const t=l.a.sort((a,b)=>a.x-b.x).map(i=>i.str).join(" ").replace(/\s+/g," ").trim();let m;
+      if(m=t.match(/^(\d{1,2}) (.+?) ?\{.*- ?([\d.]+)$/)){h={num:+m[1],name:m[2].trim(),poids:m[3],jockey:"",entrain:"",musique:"",past:[]};race.horses.push(h);p=null}
+      else if(!h)continue;
+      else if(m=t.match(/^Jockey (.+)/))h.jockey=m[1];
+      else if(m=t.match(/^Entra\S+ (.+)/))h.entrain=m[1];
+      else if(m=t.match(/^Musique (.+)/))h.musique=m[1];
+      else if(m=t.match(/^(\d\d \S+ \d{4})-MAR-(.+)/)){p={date:m[1],lieu:m[2],dist:"",partants:0,gaps:"",place:0,nom:"",dot:"",rows:{}};h.past.push(p)}
+      else if(!p)continue;
+      else if(p.place&&!p.jockey&&(m=t.match(/^\((?!25\))(.+)\)$/)))p.jockey=m[1];
+      else if(!p.nom&&!p.partants&&!/m - |partants/.test(t))p.nom=t;
+      else if(m=t.match(/(\d{3,4})m\b.*?(\d+) partants/)){p.dist=m[1];p.partants=+m[2];p.dot=(t.match(/^(\d{3,7}) ?-/)||[])[1]||"-"}
+      else if(m=t.match(/^(\d{1,2}) (.+?) ?\{/)){p.rows[normKey(m[2])]=+m[1];if(normKey(m[2])===normKey(h.name)){p.place=+m[1];p.poids=(t.match(/ ([\d.]+)$/)||[])[1]}}
+      else if(p.partants&&!/^\(|^\{|^\d{1,2} [A-Z]/.test(t)&&/( - |LOIN|LONGE)/.test(t))p.gaps+=(p.gaps?" - ":"")+t.replace(/ -$/,"");
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 16px;
-    }
-    .container { max-width: 1200px; margin: 0 auto; display: grid; gap: 16px; }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-    }
-    h1, h2 { margin: 0 0 12px; font-size: 1.15rem; }
-    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    button, label.btn {
-      background: var(--accent);
-      color: #061224;
-      border: 0;
-      border-radius: 8px;
-      padding: 9px 14px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-    button.secondary { background: #334155; color: var(--text); }
-    button.danger { background: #7f1d1d; color: #fecaca; }
-    input[type="file"] { display: none; }
-    input[type="text"], textarea {
-      width: 100%;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px;
-      font-family: inherit;
-    }
-    textarea { min-height: 110px; resize: vertical; }
-    .status {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      font-size: 0.9rem;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    .status.ok { border-color: var(--ok); color: #bbf7d0; }
-    .status.err { border-color: var(--err); color: #fecaca; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
-    th { color: var(--accent); background: var(--panel-2); position: sticky; top: 0; }
-    .table-wrap { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; }
-    .pill { padding: 4px 10px; border-radius: 999px; background: #0f172a; border: 1px solid var(--border); font-size: 0.82rem; }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <div class="card">
-      <h1>SOREC Historique & Comparaison</h1>
-      <div class="row">
-        <label class="btn" for="pdfInput">Importer PDF SOREC</label>
-        <input id="pdfInput" type="file" accept="application/pdf,.pdf" multiple />
-        <label class="btn secondary" for="jsonInput">Importer JSON</label>
-        <input id="jsonInput" type="file" accept="application/json,.json" />
-        <button class="secondary" id="exportJsonBtn" type="button">Exporter JSON</button>
-        <button class="danger" id="clearDbBtn" type="button">Vider Base</button>
-        <label class="pill">
-          <input type="checkbox" id="forceReimport" /> Forcer ré-import
-        </label>
-        <span class="pill" id="statsPill">0 chevaux | 0 courses</span>
-      </div>
-      <div id="statusBox" class="status">Prêt. Sélectionnez un PDF officiel SOREC (report-controle_resultat_course).</div>
-    </div>
-
-    <div class="grid-2">
-      <div class="card">
-        <h2>Import Texte Compact (1 ligne = 1 course)</h2>
-        <textarea id="compactInput" placeholder="Exemple: 22/12/2026 | KHEMISSET | 4450 | BARDA FAL | 1/7 | 0 | 01:56.75 | SOUFIANE JOUDI | FATMI ECH-CHARTY"></textarea>
-        <div class="row" style="margin-top: 10px;">
-          <button id="importCompactBtn" type="button">Ajouter Texte Compact</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>Comparaison avant départ</h2>
-        <textarea id="compareInput" placeholder="Collez les noms des chevaux (un par ligne, ex: BARDA FAL&#10;SHARPA FAL&#10;FIZAN)"></textarea>
-        <div class="row" style="margin-top: 10px;">
-          <button id="compareBtn" type="button">Comparer</button>
-          <input id="searchHorse" type="text" placeholder="Filtrer la base par cheval / hippodrome / prix..." style="max-width: 300px;" />
-        </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Résultat de Comparaison</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Cheval</th>
-              <th>Courses</th>
-              <th>Victoires</th>
-              <th>Moy. Écarts</th>
-              <th>Dernière Course</th>
-              <th>Dernier Jockey</th>
-            </tr>
-          </thead>
-          <tbody id="compareBody">
-            <tr><td colspan="6">Aucune comparaison effectuée.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Historique Enregistré</h2>
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Hippodrome</th>
-              <th>Prix</th>
-              <th>Cheval</th>
-              <th>N°</th>
-              <th>Post/Part</th>
-              <th>Écart</th>
-              <th>Durée</th>
-              <th>Jockey</th>
-              <th>Entraîneur</th>
-            </tr>
-          </thead>
-          <tbody id="historyBody"></tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-
-  <script type="module">
-    const STORAGE_KEY = "sorec_historique_db_v1";
-    const NOISE_LINE_RE = /^(Soci[eè]t[eé] Royale|D[eé]partement Technique|Edit[eé] le|L[eé]gende|Page \d+|PN°|Cheval|Etat|Motif|P[vvé]|Dist\.?\s*Arriv\.?|Proprietaire|Entraineur|Jockey|CM|Nouveau Jockey|PD\(kg\)|PC\(kg\)|PP\(kg\))$/i;
-
-    const state = {
-      horses: loadDb(),
-      pdfjs: null
-    };
-
-    const el = {
-      pdfInput: document.getElementById("pdfInput"),
-      jsonInput: document.getElementById("jsonInput"),
-      exportJsonBtn: document.getElementById("exportJsonBtn"),
-      clearDbBtn: document.getElementById("clearDbBtn"),
-      forceReimport: document.getElementById("forceReimport"),
-      statsPill: document.getElementById("statsPill"),
-      statusBox: document.getElementById("statusBox"),
-      compactInput: document.getElementById("compactInput"),
-      importCompactBtn: document.getElementById("importCompactBtn"),
-      compareInput: document.getElementById("compareInput"),
-      compareBtn: document.getElementById("compareBtn"),
-      compareBody: document.getElementById("compareBody"),
-      searchHorse: document.getElementById("searchHorse"),
-      historyBody: document.getElementById("historyBody")
-    };
-
-    function setStatus(msg, type = "") {
-      el.statusBox.textContent = msg;
-      el.statusBox.className = `status ${type}`.trim();
-    }
-
-    function loadDb() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : {};
-        return typeof parsed === "object" && parsed ? parsed : {};
-      } catch {
-        return {};
+  }
+}
+// H2H : deux partants présents dans la même course passée, le mieux classé gagne
+function h2h(horses,perfs){
+  const past={};
+  for(const r of Object.values(perfs))for(const h of r.horses)for(const p of h.past){const k=[p.date,p.lieu,p.nom].join("|");Object.assign(past[k]??={date:p.date,lieu:p.lieu,rows:{}},{}).rows&&Object.assign(past[k].rows,p.rows)}
+  return horses.map(h=>{
+    const me=normKey(h.name),o={h,w:0,l:0,beat:[],lost:[]};
+    for(const x of horses){const other=normKey(x.name);if(other===me)continue;let w=0,l=0;
+      for(const q of Object.values(past)){const a=q.rows[me],b=q.rows[other];if(a&&b)a<b?w++:l++}
+      o.w+=w;o.l+=l;if(w)o.beat.push(x.num+" "+x.name+(w>1?" ×"+w:""));if(l)o.lost.push(x.num+" "+x.name+(l>1?" ×"+l:""))}
+    return o}).sort((a,b)=>(b.w-b.l)-(a.w-a.l)||b.w-a.w||a.h.num-b.h.num);
+}
+const arrow=o=>!(o.w+o.l)?"❔":o.w>o.l?"🟢▲":o.w<o.l?"🔴▼":"🟡↔";
+// Fiche d'un cheval : ses courses passées, adversaires du jour marqués
+function fiche(h,field){
+  const me=normKey(h.name),today=new Map(field.filter(x=>normKey(x.name)!==me).map(x=>[normKey(x.name),x]));
+  const safe=v=>String(v??"-").replace(/[&<>]/g," ");
+  return"<h2>📋 "+safe(h.num+" "+h.name)+"</h2>"+(h.past.length?h.past.map(p=>{
+    const rows=Object.entries(p.rows||{}).sort((a,b)=>a[1]-b[1]).map(([n,pos])=>{const x=today.get(n),mark=n===me?"➡️":x&&p.place?(p.place<pos?"🟢":"🔴"):"▫️";const t=mark+" "+pos+". "+safe(n)+(x?" (n°"+x.num+" aujourd’hui)":"");return n===me?"<b>"+t+"</b>":t}).join("<br>");
+    return"<div style='border-top:1px solid #334155;padding:8px 0;line-height:1.6'><b>"+safe(p.date)+" · "+safe(p.lieu)+"</b><br>"+"🏆 "+safe(sansPrix(p.nom))+" · Dot. : <b>"+safe(p.dot)+"</b> · "+safe(p.dist)+" m<br>Place : <b>"+(p.place?p.place+"/"+p.partants:"⚠️")+"</b> · Poids : "+safe(p.poids)+" · Écart au 1er : "+(p.place?ecart(p.gaps,p.place,p.partants):"-")+"<br>"+rows+"</div>"}).join(""):"<p>Aucune course passée dans le fichier.</p>");
+}
+// Courses passées réunissant au moins deux partants, avec l'écart entre eux
+function cumul(p,pos){
+  if(pos===1)return 0;
+  const g=liste(p.gaps,p.partants);
+  if(g.length<pos-1||g.length>p.partants-1||pos>p.partants)return null;
+  let s=0;for(const t of g.slice(0,pos-1)){const v=valeur(t);if(v===null)return null;s+=v}
+  return s;
+}
+const rond=v=>Math.round(v*100)/100;
+function pastille(v,devant){
+  if(v===null)return"<span style='background:#475569;border-radius:4px;padding:0 6px'>⚠️</span>";
+  const[fond,encre]=devant?(v>=6?["#facc15","#000"]:v>=3?["#22c55e","#000"]:["#38bdf8","#000"]):(v>=10?["#7f1d1d","#fff"]:["#fca5a5","#000"]);
+  return"<span style='background:"+fond+";color:"+encre+";border-radius:4px;padding:0 6px;font-weight:700'>"+(devant?"+":"−")+rond(v)+"</span>";
+}
+let triCourses="date",periode="all",toutOuvert=false;
+function communes(field,perfs){
+  const all={};
+  for(const r of Object.values(perfs))for(const h of r.horses)for(const p of h.past){const c=all[[p.date,p.lieu,p.nom].join("|")]??={p,rows:{}};Object.assign(c.rows,p.rows)}
+  const safe=v=>String(v||"-").replace(/[&<>]/g," ");
+  const list=Object.values(all).map(c=>({p:c.p,in:field.filter(x=>c.rows[normKey(x.name)]).map(x=>[c.rows[normKey(x.name)],x]).sort((a,b)=>a[0]-b[0])})).filter(c=>c.in.length>1).sort((a,b)=>(triCourses==="prix"?(parseInt(b.p.dot)||0)-(parseInt(a.p.dot)||0):0)||quand(b.p.date)-quand(a.p.date));
+  // Top H2H : victoires moins défaites. Top Prix : moyenne de (dotation ÷ place)
+  const topH=f=>h2h(f,{x:{horses:f}}).filter(o=>o.w+o.l).sort((a,b)=>(b.w-b.l)-(a.w-a.l)||b.w-a.w).slice(0,3).map(o=>o.h.num);
+  const topP=f=>f.map(x=>{const v=x.past.filter(p=>p.place&&parseInt(p.dot));return[v.length?v.reduce((t,p)=>t+parseInt(p.dot)/p.place,0)/v.length:0,x.num]}).filter(a=>a[0]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(a=>a[1]);
+  const h2=topH(field),px=topP(field);
+  // les trois derniers mois avant la date du jour
+  const saisi=$("jourj").value,fin=saisi?new Date(saisi+"T00:00:00"):new Date(),debut=new Date(fin);debut.setMonth(debut.getMonth()-3);
+  const dans=d=>quand(d)>=debut.getTime()&&quand(d)<=fin.getTime();
+  const f3=field.map(x=>({...x,past:x.past.filter(p=>dans(p.date))}));
+  const dernier=list.map(c=>c.p.date).filter(dans).sort((a,b)=>quand(b)-quand(a))[0];
+  const badge=(t,v)=>"<span style='display:inline-block;border:1px solid #38bdf8;border-radius:8px;padding:2px 10px;margin:0 6px 6px 0'>"+t+" <b>"+(v.join(" - ")||"-")+"</b></span>";
+  const aff=periode==="3"?list.filter(c=>dans(c.p.date)):list;
+  const avance=c=>{const a=cumul(c.p,c.in[0][0]),b=cumul(c.p,c.in[c.in.length-1][0]);return a===null||b===null?null:b-a};
+  const record=(titre,courses)=>{const t=courses.map(c=>({c,v:avance(c)})).filter(x=>x.v!==null).sort((a,b)=>b.v-a.v)[0];return t?badge(titre,["n°"+t.c.in[0][1].num])+pastille(t.v,true)+" "+dc(t.c.p.date)+"<br>":""};
+  const menu=(p,titre)=>"<select data-tri='"+p+"'>"+[["",titre],["date","Date : récent → ancien"],["prix","Prix : cher → moins cher"]].map(([v,t])=>"<option value='"+v+"'"+((periode===p?v===triCourses:!v)?" selected":"")+(v?"":" disabled")+">"+t+"</option>").join("")+"</select>";
+  return"<h2>🤝 Courses communes ("+aff.length+")</h2>"+badge("🏅 H2H",h2)+badge("💰 Prix",px)+"<br>"+badge("📅 3 mois"+(dernier?" ("+dc(dernier)+")":""),topH(f3))+badge("💰 3 mois",topP(f3))+"<div>"+record("⚡ Écart 3 mois",list.filter(c=>dans(c.p.date)))+record("⚡ Écart total",list)+"</div>"+"<div>"+menu("3","⏱ Trier les 3 mois…")+"</div>"+
+    "<div><button data-voir='1'>"+(toutOuvert?"🙈 Masquer":"👁 Afficher")+"</button> "+menu("all","Toutes les courses…")+"</div>"+
+    aff.map(c=>"<details"+(toutOuvert?" open":"")+" style='border-top:1px solid #334155;padding:8px 0;line-height:1.9'><summary><b>"+dc(c.p.date)+" · "+hip(c.p.lieu)+"</b> 💰 "+dotation(c.p.dot)+" 🏇 <b>"+c.in.slice(0,3).map(a=>a[1].num).join("-")+"/"+(c.p.partants||"?")+"</b> "+pastille(avance(c),true)+"</summary>🏆 "+safe(sansPrix(c.p.nom))+" · "+safe(c.p.dist)+" m<br>"+c.in.map(([pos,x],i)=>{
+    const moi=cumul(c.p,pos),voisin=c.in[i?i-1:1][0],autre=cumul(c.p,voisin),e=moi===null||autre===null?null:Math.abs(moi-autre);
+    return pos+"ᵉ <span data-n='"+x.num+"' style='color:#38bdf8;text-decoration:underline'>n°"+x.num+" "+safe(x.name)+"</span> "+pastille(e,i===0)}).join("<br>")+"</details>").join("");
+}
+// ONETURF : pages "fiche cheval" enregistrées, fusionnées avec les Perfs
+let fiches={};
+const clean=n=>normKey(String(n).replace(/\{.*?\}|\(.*?\)/g," "));
+const txt=v=>v.replace(/<!--[\s\S]*?-->/g,"").replace(/<[^>]+>/g," ").replace(/&nbsp;/g," ").replace(/&#0?39;/g,"'").replace(/&amp;/g,"&").replace(/\s+/g," ").trim();
+function parseFiche(raw){
+  if(/Content-Transfer-Encoding: quoted-printable/i.test(raw))raw=raw.replace(/=\r?\n/g,"").replace(/=([0-9A-F]{2})/g,(m,h)=>String.fromCharCode(parseInt(h,16)));
+  return raw.split(/class="fgtab_stitre">/).slice(1).map(b=>{
+    const head=txt(b.slice(0,b.indexOf("</div>"))).match(/^(.+?)-MAR-(.+)$/);
+    const[title="",sum=""]=((b.match(/class="fgtab_stitre1">([\s\S]*?)<\/div>/)||[])[1]||"").split(/<br\s*\/?>/);
+    const rows={},poids={};
+    for(const m of b.matchAll(/<tr class="fgpfd_tab[12]">([\s\S]*?)<\/tr>/g)){const c=[...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x=>txt(x[1])),n=clean(c[1]||"");if(n&&+c[0]){rows[n]=+c[0];poids[n]=c[5]}}
+    const parts=txt(sum).split(" - ");
+    return head&&{date:head[1].trim(),lieu:head[2].trim(),nom:txt(title).split("-")[0].trim(),dot:"-",dist:(title.match(/(\d{3,4})m/)||[])[1]||"-",partants:parseInt(parts[0])||0,gaps:parts.slice(2).filter(Boolean).join(" - "),rows,poids};
+  }).filter(r=>r&&Object.keys(r.rows).length);
+}
+const MOIS="JANVIER FEVRIER MARS AVRIL MAI JUIN JUILLET AOUT SEPTEMBRE OCTOBRE NOVEMBRE DECEMBRE".split(" ");
+const quand=d=>{const[j,m,a]=normKey(d).split(" ");return new Date(+a,MOIS.indexOf(m),+j).getTime()||0};
+// Une même course (date, lieu, distance, un cheval au même rang) n'est comptée qu'une fois
+function enrichir(r){
+  const pool=[],index=new Map(),mes=new Set(r.horses.map(h=>clean(h.name)));
+  const ajouter=(p,poids)=>{
+    if(!Object.keys(p.rows||{}).some(n=>mes.has(n)))return;
+    const k=normKey(p.date+p.lieu);if(!index.has(k))index.set(k,[]);
+    let c=index.get(k).find(c=>(!c.dist||!p.dist||c.dist===p.dist)&&Object.entries(p.rows||{}).some(([n,v])=>c.rows[n]===v));
+    if(!c){c={...p,rows:{},poids:{}};pool.push(c);index.get(k).push(c)}
+    Object.assign(c.rows,p.rows);Object.assign(c.poids,poids);
+    const n=x=>liste(x,c.partants||p.partants).filter(t=>valeur(t)!==null).length;
+    if(n(p.gaps)>n(c.gaps))c.gaps=p.gaps;
+    if(!c.dist)c.dist=p.dist;
+    if(!c.partants)c.partants=p.partants;
+  };
+  for(const x of Object.values(perfs))for(const h of x.horses)for(const p of h.past)ajouter(p,p.poids?{[normKey(h.name)]:p.poids}:{});
+  for(const p of Object.values(fiches))ajouter(p,p.poids);
+  return{...r,horses:r.horses.map(h=>{
+    const me=clean(h.name),past=pool.filter(c=>c.rows[me]).map(c=>({...c,place:c.rows[me],poids:c.poids[me]}));
+    const autres=h.past.filter(p=>!p.place);
+    return{...h,past:[...past,...autres].sort((a,b)=>quand(b.date)-quand(a.date))};
+  })};
+}
+// COMPARAISON : liste collée, remplie depuis les Perfs
+const jourCourse=k=>quand((k.match(/\d{1,2} \S+ \d{4}/)||[""])[0]);
+function comparer(texte,base={},jourj=0){
+  const connus=new Map();
+  for(const p of Object.values(fiches))for(const n of Object.keys(p.rows))connus.set(n,{h:{name:n,past:[]},jour:0});
+  for(const[k,r]of Object.entries(perfs).sort((a,b)=>jourCourse(a[0])-jourCourse(b[0])))for(const h of r.horses)connus.set(clean(h.name),{h,jour:jourCourse(k)});
+  const noms=[...connus.keys()].sort((a,b)=>b.length-a.length),sel=[],vus=new Set();
+  for(const ligne of texte.split("\n")){
+    const m=ligne.trim().match(/^(\d{1,2})?[\s.\-)]*(.*)$/),q=clean(m[2]);
+    if(!q)continue;
+    const n=noms.find(n=>q===n||q.startsWith(n+" "));
+    // les lignes sans numéro ni cheval connu (entraîneur renvoyé à la ligne) sont ignorées
+    if(!n){if(m[1])sel.push({num:m[1],nom:m[2].split(/\s{2,}|\t/)[0],absent:true});continue}
+    if(vus.has(n))continue;vus.add(n);
+    const c=connus.get(n);sel.push({...c.h,num:m[1]||c.h.num||"-",nom:c.h.name,jour:c.jour,past:c.h.past});
+  }
+  const r=enrichir({horses:sel.filter(x=>!x.absent)}),stats=new Map(h2h(r.horses,{x:r}).map(o=>[o.h.name,o]));
+  let k=0;
+  const lignes=sel.map(x=>{
+    if(x.absent)return{num:x.num,nom:x.nom,absent:true};
+    const h=r.horses[k++],o=stats.get(h.name),dern=h.past[0],j=jourj||x.jour||new Date().setHours(0,0,0,0);
+    const e=h.past.map(p=>p.place?ecart(p.gaps,p.place,p.partants):"-"),vals=e.filter(v=>v==="0"||v.startsWith("≈")).map(v=>+v.replace("≈",""));
+    
+    return{i:k-1,num:h.num,nom:h.name,h2h:arrow(o)+" "+o.w+"V-"+o.l+"D",
+      moy:(vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+" ("+vals.length+(vals.length<e.length?"/"+e.length:"")+")":"-")+"",
+      jours:dern&&quand(dern.date)?Math.round((j-quand(dern.date))/864e5)+" j":"-",
+      jockey:h.jockey||base[h.name]?.jockey||"-",entrain:h.entrain||base[h.name]?.entrain||"-",course:dern?dc(dern.date)+" "+hip(dern.lieu)+" "+(dern.dist||""):"-",mv:vals.length?moyenne(vals):null,net:o.w-o.l,jv:dern&&quand(dern.date)?Math.round((j-quand(dern.date))/864e5):null,place:dern?.place?dern.place+"/"+(dern.partants||"?"):"-"};
+  });
+  const st=statsJockeys(base);
+  for(const l of lignes)if(!l.absent){const x=st[normKey(abr(l.jockey))];l.taux=x?100*x.v/x.m:null;l.montes=x||null}
+  const t=lignes.filter(l=>l.taux!=null).map(l=>l.taux),mt=t.reduce((a,b)=>a+b,0)/(t.length||1);
+  for(const l of lignes)if(!l.absent)l.pj=l.montes?(l.taux>mt+.5?"🟢▲ ":l.taux<mt-.5?"🔴▼ ":"🟡↔ ")+Math.round(l.taux)+"% ("+l.montes.v+"/"+l.montes.m+")":"❔";
+  for(const l of lignes)if(!l.absent){
+    const f=normKey(abr(l.jockey)),rs=(base[normKey(l.nom)]?.races||[]).filter(v=>f&&normKey(abr(v.jokey))===f);
+    l.jhn=rs.length;l.jhv=rs.filter(v=>parseInt(v.post_part)===1).length;
+  }
+  const ok=lignes.filter(l=>!l.absent),mm=moyenne(ok.filter(l=>l.mv!=null).map(l=>l.mv)),mh=moyenne(ok.map(l=>l.jhn));
+  for(const l of ok){
+    if(l.mv!=null)l.moy=fleche(l.mv,mm,true)+l.moy;
+    l.jh=fleche(l.jhn,mh)+l.jhn+"×"+(l.jhv?" ("+l.jhv+"V)":"");
+  }
+  return{r,lignes};
+}
+// ARCHIVE : les courses passées des Perfs alimentent l'historique enregistré
+function archiver(found,db,arch){
+  let ajout=0,deja=0;
+  const num=d=>{const t=new Date(quand(d)),z=n=>String(n).padStart(2,"0");return[t.getFullYear(),z(t.getMonth()+1),z(t.getDate())]};
+  for(const r of Object.values(found))for(const h of r.horses){
+    const moi=normKey(h.name),cheval=db[moi]??={name:h.name,races:[]};
+    cheval.jockey=h.jockey;cheval.entrain=h.entrain;
+    for(const p of h.past){
+      const k=normKey([p.date,p.lieu,p.dist,p.nom].join(" ")),c=arch[k]??={date:p.date,lieu:p.lieu,dist:p.dist,nom:p.nom,dot:p.dot,partants:p.partants,gaps:p.gaps,rows:{},poids:{}};
+      const note=x=>liste(x,p.partants).filter(t=>valeur(t)!==null).length;if(note(p.gaps)>note(c.gaps))c.gaps=p.gaps;
+      Object.assign(c.rows,p.rows);if(p.poids)c.poids[moi]=p.poids;
+      const[a,m,j]=num(p.date);
+      for(const[n,place]of Object.entries(p.rows)){
+        const x=db[n]??={name:n,races:[]},uid=["PERFS",k,n].join("|"),e=place<=p.partants?ecart(c.gaps,place,p.partants):"-";
+        let rec=x.races.find(v=>v.race_uid===uid||(v.date_iso===a+"-"+m+"-"+j&&v.hipp===p.lieu));
+        if(!rec){rec={race_uid:uid,date:j+"/"+m+"/"+a,date_iso:a+"-"+m+"-"+j,hipp:p.lieu,prix:p.nom||p.dot,cheval:x.name,num:"-",post_part:place+"/"+p.partants,total_ecarts:e,gap_num:e.startsWith("≈")?+e.slice(1):99,time_arr:"-",jokey:"-",entrain:"-"};x.races.push(rec);ajout++}else{deja++;if(rec.race_uid.startsWith("PERFS")&&e!=="⚠️"){rec.total_ecarts=e;rec.gap_num=+e.slice(1)}}
+        if(n===moi&&p.jockey)rec.jokey=p.jockey;
       }
     }
-
-    function saveDb() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.horses));
-      updateStats();
-    }
-
-    function normKey(name) {
-      return String(name || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, " ")
-        .trim();
-    }
-
-    function parseGapExpr(expr, postPart = "") {
-      const s = String(expr || "").trim().toUpperCase();
-      if (!s || s === "0" || s === "1ER" || /^1\//.test(postPart)) return 0;
-      if (s.includes("ENCOL")) return 0.2;
-      if (s.includes("LOIN")) return 25;
-      const m = s.match(/(\d+)(?:\s+(\d+)\/(\d+))?L?/);
-      if (!m) return 99;
-      const base = Number(m[1] || 0);
-      const frac = m[2] && m[3] ? Number(m[2]) / Number(m[3]) : 0;
-      return base + frac;
-    }
-
-    function extractPersonNames(text) {
-      const clean = String(text || "").replace(/\s+/g, " ").trim();
-      const tokens = clean.split(/\s+/).filter(Boolean);
-      const names = [];
-      let cur = [];
-      for (const tok of tokens) {
-        if (/^[A-ZÀ-ÿ'\-]{2,}$/.test(tok) && !/^(PARTANT|ENCOL|LOIN|\d+L?)$/i.test(tok)) {
-          cur.push(tok);
-        } else {
-          if (cur.length >= 2) names.push(cur.join(" "));
-          cur = [];
-        }
+  }
+  return{ajout,deja};
+}
+function archiverResultats(rows,arch){
+  for(const{horse_key:n,race:c}of rows){
+    const place=parseInt(c.post_part),[a,m,j]=String(c.date_iso||"").split("-");if(!place||!j)continue;
+    const date=j+" "+MOIS[m-1]+" "+a,lieu=c.hipp.replace(/^MAR[- ]/,""),k=normKey([date,lieu,"RES",c.prix].join(" "));
+    const x=arch[k]??={date,lieu,dist:"",nom:"PRIX "+c.prix,dot:"-",partants:0,gaps:"",rows:{},poids:{}};
+    x.rows[n]=place;x.partants=Math.max(x.partants,parseInt(String(c.post_part).split("/")[1])||place);
+  }
+}
+// noms courts et statistiques des jockeys
+function abr(n){
+  const m=String(n||"").trim().replace(/^(MR|MME|MLLE)\.?\s+/i,"");
+  if(!m||m==="-")return"-";
+  if(/^\S\./.test(m))return m;
+  const t=m.split(/\s+/);return t.length>1?t[0][0]+"."+t[t.length-1]:m;
+}
+const sansPrix=v=>String(v||"-").replace(/^PRIX\s+/i,"");
+function statsJockeys(base){
+  const st={};
+  for(const h of Object.values(base))for(const r of h.races||[]){
+    const k=normKey(abr(r.jokey)),p=parseInt(r.post_part);if(!k||!p)continue;
+    const x=st[k]??={m:0,v:0};x.m++;if(p===1)x.v++;
+  }
+  return st;
+}
+// dates et hippodromes courts, couleur de la dotation
+const CODES={MARRAKECH:"MRK",MEKNES:"MEK",KHEMISSET:"KHE",CASABLANCA:"CAS",SETTAT:"SET","EL JADIDA":"JAD"};
+const dc=d=>{const t=new Date(quand(d)),z=n=>String(n).padStart(2,"0");return quand(d)?z(t.getDate())+"/"+z(t.getMonth()+1)+"/"+String(t.getFullYear()).slice(2):d||"-"};
+function dotation(v){
+  const n=parseInt(v);if(!n)return"-";
+  const[f,e]=n>=10000?["#facc15","#000"]:n>=5000?["#22c55e","#000"]:["#38bdf8","#000"];
+  return"<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 6px;font-weight:700'>"+n+"</span>";
+}
+const fleche=(v,moy,bas)=>Math.abs(v-moy)<.05?"🟡↔ ":(bas?v<moy:v>moy)?"🟢▲ ":"🔴▼ ";
+const moyenne=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+// APP
+const $=id=>document.getElementById(id),KEY="sorec_historique_db_v1";
+const esc=s=>String(s??"-").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let db={},pdfjs,page=0;
+const idb=new Promise((ok,ko)=>{const q=indexedDB.open("sorec",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)});
+async function load(){
+  try{const t=(await idb).transaction("kv").objectStore("kv").get(KEY);db=await new Promise((ok,ko)=>{t.onsuccess=()=>ok(t.result);t.onerror=ko})||JSON.parse(localStorage.getItem(KEY))||{}}
+  catch{$("status").textContent="Lecture de la base impossible."}
+  render();
+}
+async function save(){
+  render();
+  try{const tx=(await idb).transaction("kv","readwrite");tx.objectStore("kv").put(db,KEY);await new Promise((ok,ko)=>{tx.oncomplete=ok;tx.onerror=tx.onabort=ko})}
+  catch{alert("Sauvegarde impossible : exportez en JSON.")}
+}
+let perfs={};
+async function savePerfs(){try{(await idb).transaction("kv","readwrite").objectStore("kv").put(perfs,"perfs")}catch{}}
+async function loadPerfs(){try{const q=(await idb).transaction("kv").objectStore("kv").get("perfs");q.onsuccess=()=>{perfs=q.result||{};showRaces()}}catch{}}
+function showRaces(){$("race").innerHTML=Object.keys(perfs).map(k=>"<option>"+esc(k)+"</option>").join("");showRace()}
+function showRace(){
+  const brut=perfs[$("race").value],r=brut&&enrichir(brut);if(!r){$("perfs").innerHTML="";$("rank").innerHTML="";$("pinfo").textContent="Importez un PDF Perfs avec le bouton PDF.";return}
+  $("pinfo").textContent=r.horses.length+"/"+r.declared+" partants extraits"+(r.horses.length===r.declared?" ✅":" ⚠️");
+  const fusion={x:r},list=h2h(r.horses,fusion);
+  $("fiche").innerHTML="";const old=brut.horses.some(h=>h.past.some(p=>!p.rows||p.dot===undefined));
+  $("rank").innerHTML=(old?"<b style='color:#fca5a5'>⚠️ Anciennes données : appuyez sur « Importer PDF » et choisissez de nouveau le PDF Perfs.</b><br>":"")+"<b>Classement face à face</b><br>"+list.map(o=>arrow(o)+" <b data-n='"+o.h.num+"' style='color:#38bdf8;text-decoration:underline'>"+o.h.num+" "+esc(o.h.name)+"</b> : "+(o.w+o.l?o.w+" V - "+o.l+" D"+(o.beat.length?"<br>✅ devant : "+esc(o.beat.join(", ")):"")+(o.lost.length?"<br>❌ derrière : "+esc(o.lost.join(", ")):""):"aucune confrontation trouvée")).join("<br>")+communes(r.horses,fusion);
+  $("perfs").innerHTML=list.map(o=>{const h=o.h,p=h.past[0];
+    return"<tr data-n='"+h.num+"'>"+[h.num,h.name,h.poids,h.jockey,h.entrain,h.musique,p?p.date+" "+p.lieu+" · "+(p.nom||"-")+" · Prix "+(p.dot||"-"):"-",p?.dist||"-",p?.place?p.place+"/"+p.partants:"⚠️",p?.place?ecart(p.gaps,p.place,p.partants):"-",arrow(o)+" "+o.w+"V-"+o.l+"D"].map((v,i)=>i===1?"<td style='color:#38bdf8;text-decoration:underline'>"+esc(v)+"</td>":"<td>"+esc(v)+"</td>").join("")+"</tr>"}).join("");
+}
+function renderHorses(){
+  const q=normKey($("hq").value),keys=Object.keys(db).filter(k=>k.includes(q)).sort(),n=Math.max(1,Math.ceil(keys.length/100));
+  page=Math.min(Math.max(page,0),n-1);$("pg").textContent=" "+(page+1)+"/"+n+" ("+keys.length+" chevaux) ";
+  $("horses").innerHTML=keys.slice(page*100,page*100+100).map(k=>{
+    const rs=[...db[k].races].sort((a,b)=>(b.date_iso||"").localeCompare(a.date_iso||"")),l=rs[0]||{},pl=rs.map(r=>parseInt(r.post_part)),o=ouverts.has(k);
+    const ligne="<tr data-k='"+esc(k)+"'><td style='color:#38bdf8'>"+(o?"▼ ":"▶ ")+esc(db[k].name)+"</td>"+[rs.length,pl.filter(x=>x===1).length,pl.filter(x=>x<=3).length,court(l.date_iso,l.date),hip(l.hipp),l.post_part,abr(l.jokey),l.entrain].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>";
+    return ligne+(o?"<tr><td colspan='9' style='background:#162033'>"+rs.map(r=>esc(court(r.date_iso,r.date))+" · "+esc(hip(r.hipp))+" · <b>"+esc(r.post_part)+"</b> · "+esc(r.total_ecarts)+" · "+esc(sansPrix(r.prix))).join("<br>")+"</td></tr>":"")}).join("");
+}
+const ouverts=new Set();
+const court=(iso,d)=>/^\d{4}-\d\d-\d\d$/.test(iso||"")?iso.slice(8)+"/"+iso.slice(5,7)+"/"+iso.slice(2,4):d||"-";
+const hip=h=>{const x=String(h||"-").replace(/^MAR[- ]/,"");return CODES[x]||x.slice(0,3)};
+function upsert(rows,force){let added=0,skipped=0;for(const r of rows){const h=db[r.horse_key]??={name:r.name,races:[]};const i=h.races.findIndex(x=>x.race_uid===r.race.race_uid||(r.race.date_iso&&x.date_iso===r.race.date_iso&&x.hipp===r.race.hipp));if(i<0){h.races.push(r.race);added++}else if(force){h.races[i]=r.race;added++}else skipped++}return{added,skipped}}
+function render(){
+  renderHorses();
+  const all=Object.values(db).flatMap(h=>h.races.map(r=>({...r,cheval:h.name}))),q=normKey($("search").value);
+  $("stats").textContent=Object.keys(db).length+" chevaux | "+all.length+" courses";
+  $("hist").innerHTML=all.filter(r=>!q||normKey([r.cheval,r.hipp,r.prix,r.jokey,r.entrain,r.date].join(" ")).includes(q))
+   .sort((a,b)=>(b.date_iso||"").localeCompare(a.date_iso||"")||parseInt(a.post_part)-parseInt(b.post_part)).slice(0,300)
+   .map(r=>"<tr>"+[court(r.date_iso,r.date),hip(r.hipp),sansPrix(r.prix),r.cheval,r.num,r.post_part,r.total_ecarts,r.time_arr,abr(r.jokey),r.entrain].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");
+}
+$("pdf").onchange=async e=>{
+  const files=[...e.target.files],logs=[];e.target.value="";
+  try{
+    $("status").textContent="Lecture...";
+    if(!pdfjs){const base="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/";pdfjs=await import(base+"pdf.min.mjs");pdfjs.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.mjs"}
+    for(const f of files){
+      const doc=await pdfjs.getDocument({data:await f.arrayBuffer()}).promise;let rows=[];const found={};
+      for(let n=1;n<=doc.numPages;n++){
+        const page=await doc.getPage(n),vp=page.getViewport({scale:1}),c=await page.getTextContent();
+        const its=(c.items.filter(i=>i.str.trim()).map(i=>{const t=pdfjs.Util.transform(vp.transform,i.transform);return{str:i.str.trim(),x:t[4],y:t[5],w:i.width}}));
+        if(its.some(i=>/Copyright TDS/.test(i.str)))parsePerfs(its,vp.width,found);else rows.push(...parsePage(its,vp.width));
       }
-      if (cur.length >= 2) names.push(cur.join(" "));
-      return {
-        entrain: names[1] || names[0] || "-",
-        jokey: names[2] || names[1] || names[0] || "-"
-      };
+      if(Object.keys(found).length){Object.assign(perfs,found);await savePerfs();const bilan=archiver(found,db,fiches);try{(await coffre("readwrite")).put(fiches,"fiches")}catch{}showRaces();logs.push(f.name+" : "+Object.keys(found).length+" courses, "+Object.values(found).reduce((a,r)=>a+r.horses.length,0)+" chevaux (Perfs), +"+bilan.ajout+" lignes dans l’historique, "+bilan.deja+" doublons ignorés");continue}
+      const r=upsert(rows,$("force").checked);archiverResultats(rows,fiches);try{(await coffre("readwrite")).put(fiches,"fiches")}catch{}
+      const m=rows[0]?.race;logs.push(f.name+(m?" ["+m.prix+" · "+m.hipp+" · "+m.date+"]":"")+" : "+rows.length+" chevaux détectés, +"+r.added+" ajoutées, "+r.skipped+" déjà enregistrées (doublons)");
     }
-
-    function parseHeaderMeta(text) {
-      const compact = String(text || "").replace(/\s+/g, " ");
-      const hippM = compact.match(/Hippodrome\s*:?\s*([A-ZÀ-ÿ\- ]+?)(?=\s+Date\b|\s+Heure\b|\s+\d{4}-|\n|$)/i);
-      const dateM = compact.match(/Date\s*Course\s*:?\s*(\d{2})\/(\d{2})\/(\d{4})/i);
-      const partM = compact.match(/Partants\s+d[eé]finitifs?\s*:?\s*(\d+)/i);
-      const durM = compact.match(/Dur[eé]e\s+de\s+Parcours\s*:?\s*(\d{2}:\d{2}[:.]\d{2})/i);
-      const prixM = compact.match(/\b(\d{3,5})\s*-\s*[A-ZÀ-ÿ0-9'’\- ]{2,40}/i)
-        || compact.match(/\b(?:Prix|Course\s*n°?)\s*:?\s*(\d{3,5})\b/i);
-
-      return {
-        hipp: hippM ? hippM[1].trim().toUpperCase() : "MAROC",
-        date: dateM ? `${dateM[1]}/${dateM[2]}/${dateM[3]}` : "-",
-        date_iso: dateM ? `${dateM[3]}-${dateM[2]}-${dateM[1]}` : "",
-        partants: partM ? Number(partM[1]) : null,
-        time_arr: durM ? durM[1].replace(/:(\d{2})$/, ".$1") : "-",
-        prix: prixM ? prixM[1] : "-"
-      };
+    save();$("status").textContent=logs.join("\n");
+  }catch(err){$("status").textContent="Erreur PDF : "+(err.message||err)}
+};
+$("addCompact").onclick=()=>{
+  const rows=$("compact").value.split("\n").map(l=>l.split("|").map(s=>s.trim())).filter(p=>p.length>=4&&p[3]).map(([date,hipp,prix,cheval,pp,ecart,time_arr,jokey,entrain])=>{
+    const iso=/^\d\d\/\d\d\/\d{4}$/.test(date)?date.split("/").reverse().join("-"):"",key=normKey(cheval);
+    return{name:cheval.toUpperCase(),horse_key:key,race:{date,date_iso:iso,hipp:(hipp||"MAROC").toUpperCase(),prix,num:"-",post_part:pp||"-",total_ecarts:ecart||"-",gap_num:gapNum(ecart,pp),time_arr:time_arr||"-",jokey:jokey||"-",entrain:entrain||"-",race_uid:["COMPACT",iso||date,hipp,prix,key].join("|")}}});
+  const r=upsert(rows,$("force").checked);archiverResultats(rows,fiches);coffre("readwrite").then(x=>x.put(fiches,"fiches"));save();$("status").textContent="+"+r.added+" ajoutées, "+r.skipped+" ignorées";
+};
+let comparaison,tri=null,sens=1;
+const TITRES=[["N°",l=>+l.num],["Cheval",l=>l.nom],["H2H",l=>-l.net],["Moy. Éc.",l=>l.mv],["Jky"],["Jky %",l=>l.taux==null?null:-l.taux],["J/H",l=>-l.jhn],["Jrs",l=>l.jv],["Entr."],["Dern."],["Pl."]];
+function tableau(){
+  $("tetes").innerHTML=TITRES.map(([t,f],i)=>"<th data-c='"+i+"'>"+t+(f?(tri===i?(sens>0?" ▲":" ▼"):" ↕"):"")+"</th>").join("");
+  if(!comparaison)return;
+  const lignes=[...comparaison.lignes];
+  if(tri!==null){const f=TITRES[tri][1];lignes.sort((a,b)=>{const x=a.absent?null:f(a),y=b.absent?null:f(b);if(x==null||y==null)return(x==null)-(y==null);return sens*(x>y?1:x<y?-1:0)})}
+  $("cmp").innerHTML=lignes.map(l=>l.absent?"<tr><td>"+esc(l.num)+"</td><td>"+esc(l.nom)+"</td><td colspan='9'>Non trouvé dans la base</td></tr>":
+    "<tr data-i='"+l.i+"'><td>"+esc(l.num)+"</td><td style='color:#38bdf8;text-decoration:underline'>"+esc(l.nom)+"</td>"+[l.h2h,l.moy,abr(l.jockey),l.pj,l.jh,l.jours,l.entrain,l.course,l.place].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");
+}
+$("tetes").onclick=e=>{const th=e.target.closest("th[data-c]");if(!th||!TITRES[th.dataset.c][1])return;const i=+th.dataset.c;sens=tri===i?-sens:1;tri=i;tableau()};
+const aujourdhui=new Date();$("jourj").value=new Date(aujourdhui-aujourdhui.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+$("compare").onclick=()=>{
+  const d=$("jourj").value;
+  comparaison=comparer($("names").value,db,d?new Date(d+"T00:00:00").getTime():0);const{r}=comparaison;
+  tableau();$("cmpfiche").innerHTML="";$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
+};
+$("jourj").onchange=()=>{if(comparaison)$("compare").onclick()};
+tableau();
+const redessiner=()=>{const r=comparaison.r;$("cmpcom").innerHTML=communes(r.horses,{x:r})};
+$("cmpcom").onchange=e=>{if(e.target.closest("[data-tri]")){triCourses=e.target.value;periode=e.target.closest("[data-tri]").dataset.tri;redessiner()}};
+$("cmpcom").onclick=e=>{
+  if(e.target.closest("[data-voir]")){toutOuvert=!toutOuvert;redessiner();return}
+  const el=e.target.closest("[data-n]"),h=el&&comparaison.r.horses.find(x=>x.num==el.dataset.n);if(h){$("cmpfiche").innerHTML=fiche(h,comparaison.r.horses);$("cmpfiche").scrollIntoView({behavior:"smooth"})}};
+$("cmp").onclick=e=>{const tr=e.target.closest("tr[data-i]");if(!tr)return;const h=comparaison.r.horses[tr.dataset.i];$("cmpfiche").innerHTML=fiche(h,comparaison.r.horses);$("cmpfiche").scrollIntoView({behavior:"smooth"})};
+$("search").oninput=render;$("hq").oninput=()=>{page=0;renderHorses()};$("prev").onclick=()=>{page--;renderHorses()};$("next").onclick=()=>{page++;renderHorses()};
+$("clear").onclick=()=>{if(confirm("Supprimer toute la base locale ?")){db={};save();fiches={};coffre("readwrite").then(s=>s.put({},"fiches"));showRace()}};
+$("export").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({db,archive:fiches})],{type:"application/json"}));a.download="sorec_historique.json";a.click()};
+$("json").onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),d=j.db||j;if(j.archive){Object.assign(fiches,j.archive);(await coffre("readwrite")).put(fiches,"fiches")}for(const[k,v]of Object.entries(d)){const x=db[normKey(k)]??={name:v.name||k,races:[]};x.jockey??=v.jockey;x.entrain??=v.entrain}for(const[k,v]of Object.entries(d))upsert((v.races||[]).map(race=>({name:v.name||k,horse_key:normKey(k),race})),false);save();$("status").textContent="Import JSON réussi."}catch(err){$("status").textContent="Erreur JSON : "+err.message}e.target.value=""};
+$("race").onchange=showRace;
+$("horses").onclick=e=>{const k=e.target.closest("tr[data-k]")?.dataset.k;if(!k)return;ouverts.delete(k)||ouverts.add(k);renderHorses()};
+const ouvrir=e=>{const el=e.target.closest("[data-n]"),brut=perfs[$("race").value];if(!el||!brut)return;const r=enrichir(brut),h=r.horses.find(x=>x.num==el.dataset.n);if(h){$("fiche").innerHTML=fiche(h,r.horses);$("fiche").scrollIntoView({behavior:"smooth"})}};
+$("perfs").onclick=$("rank").onclick=ouvrir;
+const coffre=async mode=>(await idb).transaction("kv",mode).objectStore("kv");
+$("ot").onchange=async e=>{
+  const files=[...e.target.files];e.target.value="";let n=0;const bad=[];
+  for(const f of files){const l=parseFiche(new TextDecoder("iso-8859-15").decode(await f.arrayBuffer()));if(!l.length)bad.push(f.name);for(const p of l){fiches[normKey(p.date+" "+p.lieu+" "+p.nom)]=p;n++}archiver({o:{horses:Object.keys(Object.assign({},...l.map(p=>p.rows))).map(name=>({name,jockey:db[name]?.jockey,entrain:db[name]?.entrain,past:l.filter(p=>p.rows[name]).map(p=>({...p,poids:p.poids[name]}))}))}},db,fiches)}save();
+  let msg="OneTurf : "+n+" courses lues."+(bad.length?" ⚠️ Non lus : "+bad.join(", "):"");
+  try{(await coffre("readwrite")).put(fiches,"fiches")}catch{msg+=" (non sauvegardé)"}
+  $("status").textContent=msg;showRace();
+};
+const lire=async k=>{const q=(await coffre("readonly")).get(k);return new Promise((ok,ko)=>{q.onsuccess=()=>ok(q.result);q.onerror=ko})};
+(async()=>{
+  await load();
+  try{
+    perfs={...await lire("perfs"),...perfs};fiches={...await lire("fiches"),...fiches};
+    if($("status").textContent!=="Lecture de la base impossible."){
+      const b=archiver(perfs,db,fiches);await save();(await coffre("readwrite")).put(fiches,"fiches");
+      if(b.ajout)$("status").textContent="✅ "+b.ajout+" lignes ajoutées à l’historique.";
     }
-
-    function parseSorecFromItems(items) {
-      const fullText = items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
-      const meta = parseHeaderMeta(fullText);
-
-      const lines = [];
-      for (const it of [...items].sort((a, b) => b.y - a.y || a.x - b.x)) {
-        const line = lines.find((l) => Math.abs(l.y - it.y) <= 18);
-        if (line) line.items.push(it);
-        else lines.push({ y: it.y, items: [it] });
-      }
-
-      const rows = [];
-      for (const line of lines) {
-        line.items.sort((a, b) => a.x - b.x);
-        const lineText = line.items.map((i) => i.str).join(" ").replace(/\s+/g, " ").trim();
-        if (!/\bPartant\b/i.test(lineText)) continue;
-        if (NOISE_LINE_RE.test(lineText)) continue;
-
-        const parts = lineText.split(/\s+Partant\s+/i);
-        const leftText = parts[0] || "";
-        const rightText = parts[1] || "";
-
-        const chevalMatch = leftText.match(/([A-ZÀ-ÿ][A-ZÀ-ÿ0-9'\- ]{1,35}?)(?=\s+\d+\s*$|$)/);
-        const cheval = (chevalMatch ? chevalMatch[1] : leftText)
-          .replace(/^\d+\s+\d+\s*/, "")
-          .replace(/\s+/g, " ")
-          .trim();
-        if (!cheval || cheval.length < 2) continue;
-
-        const rankNum = rows.length + 1;
-        const numMatch = leftText.match(/\b(\d{1,2})\b/);
-        const numPmu = numMatch ? numMatch[1] : "-";
-        const ecartM = rightText.match(/\b(0|ENCOL|\d+(?:\s+\d+\/\d+|\s*\/\s*\d+)?L|LOIN)\b/i);
-        const totalEcarts = ecartM ? ecartM[1].replace(/\s+/g, " ").toUpperCase() : (rankNum === 1 ? "0" : "-");
-        const post_part = meta.partants ? `${rankNum}/${meta.partants}` : String(rankNum);
-        const gap_num = parseGapExpr(totalEcarts, post_part);
-        const { entrain, jokey } = extractPersonNames(rightText);
-
-        rows.push({
-          name: cheval,
-          horse_key: normKey(cheval),
-          race: {
-            race_uid: `SOREC|${meta.date_iso || "NODATE"}|${meta.hipp}|${meta.prix}|${normKey(cheval)}`,
-            num: numPmu,
-            prix: meta.prix,
-            cheval,
-            jokey,
-            entrain,
-            post_part,
-            total_ecarts: totalEcarts,
-            gap_num,
-            time_arr: meta.time_arr,
-            date: meta.date,
-            date_iso: meta.date_iso,
-            hipp: meta.hipp,
-            race_code: meta.prix
-          }
-        });
-      }
-      return rows;
-    }
-
-    async function ensurePdfJs() {
-      if (state.pdfjs) return state.pdfjs;
-      const pdfjsLib = await import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs");
-      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.min.mjs";
-      state.pdfjs = pdfjsLib;
-      return pdfjsLib;
-    }
-
-    function upsertRows(rows, force = false) {
-      let added = 0;
-      let skipped = 0;
-      for (const r of rows) {
-        if (!r.horse_key || !r.race?.race_uid) continue;
-        if (!state.horses[r.horse_key]) {
-          state.horses[r.horse_key] = { name: r.name, races: [] };
-        }
-        const races = state.horses[r.horse_key].races;
-        const idx = races.findIndex((x) => x.race_uid === r.race.race_uid);
-        if (idx === -1) {
-          races.push(r.race);
-          added++;
-        } else if (force) {
-          races[idx] = r.race;
-          added++;
-        } else {
-          skipped++;
-        }
-      }
-      saveDb();
-      return { added, skipped };
-    }
-
-    async function handlePdfFiles(fileList) {
-      const files = Array.from(fileList || []);
-      if (!files.length) return;
-
-      const force = el.forceReimport.checked;
-      let totalAdded = 0;
-      let totalSkipped = 0;
-      const logs = [];
-
-      try {
-        const pdfjsLib = await ensurePdfJs();
-        for (const file of files) {
-          setStatus(`Lecture de ${file.name}...`);
-          const buf = await file.arrayBuffer();
-          const doc = await pdfjsLib.getDocument({ data: buf }).promise;
-          const allItems = [];
-          for (let p = 1; p <= doc.numPages; p++) {
-            const page = await doc.getPage(p);
-            const content = await page.getTextContent();
-            for (const item of content.items) {
-              if (!item.str || !item.str.trim()) continue;
-              const tr = item.transform || [1, 0, 0, 1, 0, 0];
-              allItems.push({ str: item.str.trim(), x: tr[4], y: tr[5] });
-            }
-          }
-          const rows = parseSorecFromItems(allItems);
-          const { added, skipped } = upsertRows(rows, force);
-          totalAdded += added;
-          totalSkipped += skipped;
-          logs.push(`${file.name}: ${rows.length} lignes détectées, +${added} ajoutées, ${skipped} ignorées`);
-          if (!rows.length) {
-            const sample = allItems.slice(0, 25).map((i) => i.str).join(" | ");
-            logs.push(`DEBUG [${file.name}]: ${sample || "(aucun texte extrait)"}`);
-          }
-        }
-        renderHistory();
-        setStatus(
-          `Terminé (+${totalAdded} ajoutées, ${totalSkipped} doublons).\n` + logs.join("\n"),
-          totalAdded > 0 ? "ok" : "err"
-        );
-      } catch (err) {
-        setStatus(`Erreur PDF: ${err?.message || err}`, "err");
-      }
-    }
-
-    function parseCompactText(text) {
-      const lines = String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-      const rows = [];
-      for (const line of lines) {
-        const parts = line.split("|").map((s) => s.trim());
-        if (parts.length < 4) continue;
-        const [date, hipp, prix, cheval, postPart, ecart, timeArr, jokey, entrain] = parts;
-        const key = normKey(cheval);
-        if (!key) continue;
-        const dateIso = /^\d{2}\/\d{2}\/\d{4}$/.test(date) ? date.split("/").reverse().join("-") : "";
-        rows.push({
-          name: cheval.toUpperCase(),
-          horse_key: key,
-          race: {
-            race_uid: `COMPACT|${dateIso || date}|${hipp || "MAROC"}|${prix || "-"}|${key}`,
-            num: "-",
-            prix: prix || "-",
-            cheval: cheval.toUpperCase(),
-            jokey: jokey || "-",
-            entrain: entrain || "-",
-            post_part: postPart || "-",
-            total_ecarts: ecart || "-",
-            gap_num: parseGapExpr(ecart, postPart),
-            time_arr: timeArr || "-",
-            date: date || "-",
-            date_iso: dateIso,
-            hipp: (hipp || "MAROC").toUpperCase(),
-            race_code: prix || "-"
-          }
-        });
-      }
-      return rows;
-    }
-
-    function updateStats() {
-      const keys = Object.keys(state.horses);
-      const racesCount = keys.reduce((acc, k) => acc + (state.horses[k].races?.length || 0), 0);
-      el.statsPill.textContent = `${keys.length} chevaux | ${racesCount} courses`;
-    }
-
-    function renderHistory() {
-      const q = normKey(el.searchHorse.value);
-      const flat = [];
-      for (const [key, h] of Object.entries(state.horses)) {
-        for (const r of (h.races || [])) {
-          const hay = normKey(`${h.name} ${r.hipp} ${r.prix} ${r.jokey} ${r.entrain} ${r.date}`);
-          if (!q || hay.includes(q)) flat.push({ key, name: h.name, r });
-        }
-      }
-      flat.sort((a, b) => (b.r.date_iso || "").localeCompare(a.r.date_iso || "") || a.name.localeCompare(b.name));
-
-      el.historyBody.innerHTML = flat.slice(0, 300).map(({ name, r }) => `
-        <tr>
-          <td>${r.date || "-"}</td>
-          <td>${r.hipp || "-"}</td>
-          <td>${r.prix || "-"}</td>
-          <td><strong>${name}</strong></td>
-          <td>${r.num || "-"}</td>
-          <td>${r.post_part || "-"}</td>
-          <td>${r.total_ecarts || "-"}</td>
-          <td>${r.time_arr || "-"}</td>
-          <td>${r.jokey || "-"}</td>
-          <td>${r.entrain || "-"}</td>
-        </tr>
-      `).join("") || `<tr><td colspan="10">Aucune donnée enregistrée.</td></tr>`;
-    }
-
-    function runComparison() {
-      const names = el.compareInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      if (!names.length) {
-        el.compareBody.innerHTML = `<tr><td colspan="6">Entrez au moins un nom de cheval.</td></tr>`;
-        return;
-      }
-
-      const rows = names.map((raw) => {
-        const key = normKey(raw);
-        const entry = state.horses[key];
-        const races = [...(entry?.races || [])].sort((a, b) => (b.date_iso || "").localeCompare(a.date_iso || ""));
-        const wins = races.filter((r) => /^1\//.test(r.post_part || "") || Number(r.gap_num) === 0).length;
-        const gaps = races.map((r) => Number(r.gap_num)).filter((n) => Number.isFinite(n) && n < 99);
-        const avgGap = gaps.length ? (gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2) : "-";
-        const last = races[0];
-        return {
-          name: entry?.name || raw.toUpperCase(),
-          count: races.length,
-          wins,
-          avgGap,
-          lastRace: last ? `${last.date} (${last.hipp} - ${last.post_part})` : "Non trouvé",
-          lastJockey: last?.jokey || "-"
-        };
-      });
-
-      el.compareBody.innerHTML = rows.map((r) => `
-        <tr>
-          <td><strong>${r.name}</strong></td>
-          <td>${r.count}</td>
-          <td>${r.wins}</td>
-          <td>${r.avgGap}</td>
-          <td>${r.lastRace}</td>
-          <td>${r.lastJockey}</td>
-        </tr>
-      `).join("");
-    }
-
-    el.pdfInput.addEventListener("change", (e) => {
-      handlePdfFiles(e.target.files);
-      e.target.value = "";
-    });
-
-    el.importCompactBtn.addEventListener("click", () => {
-      const rows = parseCompactText(el.compactInput.value);
-      const { added, skipped } = upsertRows(rows, el.forceReimport.checked);
-      renderHistory();
-      setStatus(`Texte compact: +${added} ajoutées, ${skipped} ignorées.`, added > 0 ? "ok" : "err");
-    });
-
-    el.compareBtn.addEventListener("click", runComparison);
-    el.searchHorse.addEventListener("input", renderHistory);
-
-    el.exportJsonBtn.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state.horses, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "sorec_historique.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    el.jsonInput.addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const text = await file.text();
-        const data = JSON.parse(text);
-        if (typeof data !== "object" || !data) throw new Error("JSON invalide");
-        for (const [k, v] of Object.entries(data)) {
-          const key = normKey(k);
-          if (!state.horses[key]) state.horses[key] = { name: v?.name || k, races: [] };
-          for (const r of (v?.races || [])) {
-            if (!state.horses[key].races.some((x) => x.race_uid === r.race_uid)) {
-              state.horses[key].races.push(r);
-            }
-          }
-        }
-        saveDb();
-        renderHistory();
-        setStatus("Import JSON réussi.", "ok");
-      } catch (err) {
-        setStatus(`Erreur JSON: ${err?.message || err}`, "err");
-      }
-      e.target.value = "";
-    });
-
-    el.clearDbBtn.addEventListener("click", () => {
-      if (!confirm("Supprimer toute la base locale ?")) return;
-      state.horses = {};
-      saveDb();
-      renderHistory();
-      setStatus("Base locale vidée.", "ok");
-    });
-
-    updateStats();
-    renderHistory();
-  </script>
-</body>
-</html>
+    showRaces();
+  }catch(err){$("status").textContent="Erreur historique : "+(err.message||err)}
+})();
+$("effacer").onclick=()=>{$("names").value="";$("cmp").innerHTML=$("cmpfiche").innerHTML=$("cmpcom").innerHTML="";comparaison=null;$("names").focus()};
+$("garder").onclick=async()=>{
+  await save();try{(await coffre("readwrite")).put(fiches,"fiches")}catch{}
+  let protege=false;try{protege=await navigator.storage.persist()}catch{}
+  $("export").onclick();
+  $("status").textContent="💾 "+Object.keys(db).length+" chevaux. Fichier de sauvegarde téléchargé : gardez-le."+(protege?" Stockage protégé dans ce navigateur.":" Le navigateur ne garantit pas le stockage.");
+};
+</script></body></html>
