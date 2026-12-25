@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V38 SOREC Historique &amp; Comparaison</title>
+<title>V39 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V38)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V39)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -284,10 +284,10 @@ function listeBap(c){
   const s=seuils(),nom=v=>String(v).replace(/[&<>]/g," ");
   const t=c.lignes.filter(l=>!l.absent).map(l=>{
     const past=c.r.horses[l.i].past,d=past.map(p=>({p,b:bapCourse(p,s)})).filter(x=>x.b);
-    return{l,d,total:past.length,m:d.length?moyenne(d.map(x=>x.b.v)):null,cl:moyenne(d.map(x=>x.b.cl)),ec:moyenne(d.map(x=>x.p.place===1?0:x.b.ec))}});
-  const ok=t.filter(x=>x.m!==null).sort((a,b)=>b.m-a.m||a.cl-b.cl||a.ec-b.ec),sans=t.filter(x=>x.m===null);
-  return"<h2>📊 Moyenne BAP% Global</h2>"+ok.map((x,i)=>"<details style='margin:8px 0;border-top:1px solid #334155;padding-top:6px'><summary><b>"+(["🥇","🥈","🥉"][i]||i+1+".")+" n°"+nom(x.l.num)+" "+nom(x.l.nom)+" · "+x.m.toFixed(1)+"%</b> <small>("+x.d.length+"/"+x.total+" c.)</small><div style='height:10px;border-radius:5px;width:"+Math.max(x.m,2)+"%;background:"+(x.m>=70?"#22c55e":x.m>=50?"#a3e635":x.m>=30?"#facc15":"#ef4444")+"'></div></summary><small>"+
-    x.d.map(({p,b})=>dc(p.date)+" "+hip(p.lieu)+" · P"+b.cl+" · "+p.place+"/"+p.partants+" · "+b.base+(b.aj<0?"":"+")+b.aj+" = <b>"+b.v+"%</b>").join("<br>")+"</small></details>").join("")+
+    return{l,d,total:past.length,rejet:past.filter(p=>!bapCourse(p,s)).map(p=>dc(p.date)+" "+hip(p.lieu)+" : non comptée ("+(!p.place?"sans place":!parseInt(p.dot)?"sans dotation":!(p.partants>=7)?"moins de 7 partants":"écart inconnu")+")"),m:d.length?moyenne(d.map(x=>x.b.v)):null,cl:moyenne(d.map(x=>x.b.cl)),ec:moyenne(d.map(x=>x.p.place===1?0:x.b.ec))}});
+  const ok=t.filter(x=>x.m!==null).sort((a,b)=>(b.d.length>=3)-(a.d.length>=3)||b.m-a.m||a.cl-b.cl||a.ec-b.ec),sans=t.filter(x=>x.m===null);
+  return"<h2>📊 Moyenne BAP% Global</h2>"+ok.map((x,i)=>"<details style='margin:8px 0;border-top:1px solid #334155;padding-top:6px'><summary><b>"+(x.d.length<3?"⚠️ Moins de 3 courses ·":["🥇","🥈","🥉"][i]||i+1+".")+" n°"+nom(x.l.num)+" "+nom(x.l.nom)+" · "+x.m.toFixed(1)+"%</b> <small>("+x.d.length+"/"+x.total+" c.)</small><div style='height:10px;border-radius:5px;width:"+Math.max(x.m,2)+"%;background:"+(x.m>=70?"#22c55e":x.m>=50?"#a3e635":x.m>=30?"#facc15":"#ef4444")+"'></div></summary><small>"+
+    x.d.map(({p,b})=>dc(p.date)+" "+hip(p.lieu)+" · P"+b.cl+" · "+p.place+"/"+p.partants+" · écart "+Math.round(b.ec*100)/100+"L · "+b.base+(b.aj<0?"":"+")+b.aj+" = <b>"+b.v+"%</b>").concat(x.rejet).join("<br>")+"</small></details>").join("")+
     (sans.length?"<p><small>Sans BAP% : "+sans.map(x=>"n°"+nom(x.l.num)+" "+nom(x.l.nom)).join(", ")+"</small></p>":"");
 }
 function comparer(texte,base={},jourj=0){
