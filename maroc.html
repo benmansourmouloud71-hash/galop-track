@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V21 SOREC Historique &amp; Comparaison</title>
+<title>V37 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,25 +15,26 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V21)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V37)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
 <button class="sec" id="export">Exporter JSON</button><button id="garder">💾 Sauvegarder les historiques</button><button class="danger" id="clear">Vider Base</button>
 <label><input type="checkbox" id="force"> Forcer ré-import</label> · <span id="stats"></span>
-<div id="status">Prêt.</div></div>
+<button class="sec" id="netto">🗑 Effacer les messages</button><div id="status">Prêt.</div></div>
 <div class="card"><h2>Comparaison avant départ</h2>
 <label>📅 Date du jour <input type="date" id="jourj"></label>
 <textarea id="names" placeholder="Collez la liste : N°  Cheval  Jockey  Entraîneur"></textarea><button id="compare">Comparer</button><button class="danger" id="effacer">🗑 Effacer les partants (course suivante)</button>
-<div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
-<div id="cmpfiche"></div><div id="cmpcom"></div></div>
+<p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
+<div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
 <p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
 <div class="wrap"><table><thead><tr><th>N°</th><th>Cheval</th><th>Poids</th><th>Jockey</th><th>Entraîneur</th><th>Musique</th><th>Dernière course</th><th>Dist.</th><th>Place</th><th>Écart au 1er (long.)</th><th>H2H (face à face)</th></tr></thead><tbody id="perfs"></tbody></table></div></div>
 <div class="card"><h2>Import Texte Compact (1 ligne = 1 course)</h2>
+<label hidden>📅 Date de la course <input type="text" id="cdate" inputmode="numeric" placeholder="JJ/MM/AAAA" size="11"></label>
 <textarea id="compact" placeholder="Date | Hippodrome | Prix | Cheval | Place/Partants | Écart | Durée | Jockey | Entraîneur"></textarea>
-<button id="addCompact">Ajouter Texte Compact</button></div>
+<button id="addCompact">Ajouter Texte Compact</button><button class="danger" id="vider">🗑 Effacer le texte</button><p>Supprimer les lignes collées à une date : <input type="text" id="sdate" placeholder="JJ/MM/AA" size="9"> <button class="danger" id="suppr">Supprimer</button></p><p id="cmsg" style="font-weight:700"></p></div>
 <div class="card"><h2>Tableau unifié des chevaux</h2><input type="text" id="hq" placeholder="Chercher un cheval...">
 <div class="wrap"><table><thead><tr><th>Cheval</th><th>Crs</th><th>V</th><th>Top3</th><th>Date</th><th>Hip.</th><th>Pl.</th><th>Jky</th><th>Entr.</th></tr></thead><tbody id="horses"></tbody></table></div>
 <button class="sec" id="prev">◀</button><span id="pg"></span> <button class="sec" id="next">▶</button></div>
@@ -69,7 +70,7 @@ function parsePage(items,width){
 const GV={NEZ:.05,"C-TET":.1,"C-TETE":.1,TETE:.2,TTE:.2,"C-ENC":.25,"CTE ENC":.25,ENC:.3,ENCOL:.3,LONGE:1,LONGUE:1};
 const gapVal=t=>t in GV?GV[t]:/^(\d+ )?\d+\/\d+$|^\d+$/.test(t)?t.split(" ").reduce((a,p)=>{const[n,d]=p.split("/");return a+(d?n/d:+n)},0):null;
 // LOIN = 20 ; le vainqueur = moins l'écart du 2e
-const valeur=t=>t==="LOIN"?20:gapVal(t);
+const valeur=t=>t==="LOIN"?20:t==="C"||t==="TET"?.2:gapVal(t);
 function liste(gaps,partants){
   const g=String(gaps||"").split(/\s+-\s+/).filter(Boolean);
   // ligne imprimée repliée : une valeur isolée collée devant la première
@@ -133,7 +134,7 @@ function fiche(h,field){
   const safe=v=>String(v??"-").replace(/[&<>]/g," ");
   return"<h2>📋 "+safe(h.num+" "+h.name)+"</h2>"+(h.past.length?h.past.map(p=>{
     const rows=Object.entries(p.rows||{}).sort((a,b)=>a[1]-b[1]).map(([n,pos])=>{const x=today.get(n),mark=n===me?"➡️":x&&p.place?(p.place<pos?"🟢":"🔴"):"▫️";const t=mark+" "+pos+". "+safe(n)+(x?" (n°"+x.num+" aujourd’hui)":"");return n===me?"<b>"+t+"</b>":t}).join("<br>");
-    return"<div style='border-top:1px solid #334155;padding:8px 0;line-height:1.6'><b>"+safe(p.date)+" · "+safe(p.lieu)+"</b><br>"+"🏆 "+safe(sansPrix(p.nom))+" · Dot. : <b>"+safe(p.dot)+"</b> · "+safe(p.dist)+" m<br>Place : <b>"+(p.place?p.place+"/"+p.partants:"⚠️")+"</b> · Poids : "+safe(p.poids)+" · Écart au 1er : "+(p.place?ecart(p.gaps,p.place,p.partants):"-")+"<br>"+rows+"</div>"}).join(""):"<p>Aucune course passée dans le fichier.</p>");
+    return"<div style='border-top:1px solid #334155;padding:8px 0;line-height:1.6'><b>"+safe(p.date)+" · "+safe(p.lieu)+"</b><br>"+"🏆 "+(c=>c?(c.reel?"✅ ":"≈ ")+ecrire(c.sec)+" · "+c.kmh.toFixed(1)+" km/h<br>":"")(chrono(p.temps,p.dist,p.place?ecart(p.gaps,p.place,p.partants):"",p.place))+safe(sansPrix(p.nom))+" · Dot. : <b>"+safe(p.dot)+"</b> · "+safe(p.dist)+" m<br>Place : <b>"+(p.place?p.place+"/"+p.partants:"⚠️")+"</b> · Poids : "+safe(p.poids)+" · Écart au 1er : "+(p.place?ecart(p.gaps,p.place,p.partants):"-")+"<br>"+rows+"</div>"}).join(""):"<p>Aucune course passée dans le fichier.</p>");
 }
 // Courses passées réunissant au moins deux partants, avec l'écart entre eux
 function cumul(p,pos){
@@ -187,7 +188,7 @@ function parseFiche(raw){
     const rows={},poids={};
     for(const m of b.matchAll(/<tr class="fgpfd_tab[12]">([\s\S]*?)<\/tr>/g)){const c=[...m[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map(x=>txt(x[1])),n=clean(c[1]||"");if(n&&+c[0]){rows[n]=+c[0];poids[n]=c[5]}}
     const parts=txt(sum).split(" - ");
-    return head&&{date:head[1].trim(),lieu:head[2].trim(),nom:txt(title).split("-")[0].trim(),dot:"-",dist:(title.match(/(\d{3,4})m/)||[])[1]||"-",partants:parseInt(parts[0])||0,gaps:parts.slice(2).filter(Boolean).join(" - "),rows,poids};
+    return head&&{date:head[1].trim(),lieu:head[2].trim(),nom:txt(title).split("-")[0].trim(),dot:"-",dist:(title.match(/(\d{3,4})m/)||[])[1]||"-",partants:parseInt(parts[0])||0,temps:parts[1],gaps:parts.slice(2).filter(Boolean).join(" - "),rows,poids};
   }).filter(r=>r&&Object.keys(r.rows).length);
 }
 const MOIS="JANVIER FEVRIER MARS AVRIL MAI JUIN JUILLET AOUT SEPTEMBRE OCTOBRE NOVEMBRE DECEMBRE".split(" ");
@@ -204,6 +205,7 @@ function enrichir(r){
     const n=x=>liste(x,c.partants||p.partants).filter(t=>valeur(t)!==null).length;
     if(n(p.gaps)>n(c.gaps))c.gaps=p.gaps;
     if(!c.dist)c.dist=p.dist;
+    if(!c.temps)c.temps=p.temps;
     if(!c.partants)c.partants=p.partants;
   };
   for(const x of Object.values(perfs))for(const h of x.horses)for(const p of h.past)ajouter(p,p.poids?{[normKey(h.name)]:p.poids}:{});
@@ -216,6 +218,55 @@ function enrichir(r){
 }
 // COMPARAISON : liste collée, remplie depuis les Perfs
 const jourCourse=k=>quand((k.match(/\d{1,2} \S+ \d{4}/)||[""])[0]);
+// carte de vitesse : du plus rapide (vert) au plus lourd (rouge)
+// % du jockey : vert (fort) -> jaune -> orange -> rouge (faible)
+function couleurTaux(t){
+  const n=parseInt(t),[f,e]=isNaN(n)?["#475569","#fff"]:n>=25?["#22c55e","#000"]:n>=15?["#facc15","#000"]:n>=8?["#fb923c","#000"]:["#ef4444","#fff"];
+  return"<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 5px;font-weight:700'>"+(isNaN(n)?"?":n)+"%</span>";
+}
+// les partants du jour présents dans la même course : n°(écart)n°/partants
+function rencontre(chevaux,x,moi){
+  const la=[];
+  for(const h of chevaux){const p=h.past.find(p=>p.place&&p.date===x.date&&p.lieu===x.lieu);if(p)la.push({num:h.num,p})}
+  if(la.length<2)return"-";
+  la.sort((a,b)=>a.p.place-b.p.place);
+  const base=la[0].p;
+  return la.map((o,i)=>{
+    let ecartEntre="",g=null;
+    if(i){const a=cumul(base,la[i-1].p.place),b=cumul(base,o.p.place);g=a===null||b===null?null:Math.round((b-a)*100)/100;ecartEntre=" ("+(g===null?"⚠️":g)+") "}
+    let num=String(o.num)===String(moi)?"<u><b>"+o.num+"</b></u>":o.num;
+    if(g!==null&&g>0){const[f,e]=g>=10?["#7f1d1d","#fff"]:g>=3?["#ef4444","#fff"]:["#fecaca","#000"];num="<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 6px;font-weight:700'>"+num+"</span>"}
+    return ecartEntre+num}).join("")+" / "+(base.partants||"?");
+}
+function classementKmh(c){
+  const t=c.lignes.filter(l=>l.kmh).sort((a,b)=>b.kmh-a.kmh),sans=c.lignes.filter(l=>!l.kmh);
+  const nom=v=>String(v).replace(/[&<>]/g," ");
+  const marque=m=>"<b style='font-size:15px;color:"+(m==="✓"?"#22c55e":m==="X"?"#f87171":"#cbd5e1")+"'>"+m+"</b>";
+  const td="padding:5px 3px;white-space:normal;vertical-align:middle;text-align:center";
+  return"<h2>🏁 Classement km/h</h2><small>🥇 temps officiel · ≈ calculé avec l’écart (1 longueur = 2,4 m)<br>✓ même jockey qu’aujourd’hui · X autre jockey · % victoires du jockey</small>"+t.map((l,i)=>{
+    const der=(l.dj||"?")[0];
+    return"<div style='border:1px solid #475569;border-radius:10px;overflow:hidden;margin:12px 0;max-width:calc(100vw - 56px)'>"+
+    "<div style='background:#0b3a55;padding:8px 10px;display:flex;justify-content:space-between;gap:8px'><b>"+(["🥇","🥈","🥉"][i]||i+1+".")+" n°"+nom(l.num)+" "+nom(l.nom)+"</b><b style='color:#38bdf8;white-space:nowrap'>"+l.kmh.toFixed(1)+" km/h</b></div>"+
+    "<div style='padding:6px 10px;background:#16253b'>🏇 "+nom(abr(l.jockey))+" "+couleurTaux(l.taux==null?"?":Math.round(l.taux))+" "+marque(der==="-"?"?":der)+" <small>(dernière course)</small></div>"+
+    "<table style='width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:12px;overflow-wrap:anywhere'><tr style='color:#38bdf8;background:#0f172a'><th style='"+td+"'>Course</th><th style='"+td+"'>Dist. · Temps</th><th style='"+td+"'>km/h</th><th style='"+td+"'>Jockey</th></tr>"+
+    l.chronos.map((x,k)=>{const fond="background:"+(k%2?"#1b2a41":"#1e293b");
+      return"<tr style='"+fond+";border-top:1px solid #475569'><td style='"+td+"'>"+dc(x.date)+"<br><b>"+hip(x.lieu)+"</b></td><td style='"+td+"'>"+x.dist+" m<br>"+(x.reel?"🥇":"≈")+" "+ecrire(x.sec)+"</td><td style='"+td+"'><b>"+x.kmh.toFixed(1)+"</b></td><td style='"+td+"'>"+marque(x.meme)+" "+(x.jk==="-"?"-":nom(x.jk))+"<br>"+couleurTaux(x.pct)+"</td></tr>"+
+      "<tr style='"+fond+"'><td colspan='4' style='"+td+";text-align:left;padding:2px 8px 7px'>⚔️ "+rencontre(c.r.horses,x,l.num)+"</td></tr>"}).join("")+"</table></div>"}).join("")+
+    (sans.length?"<p><small>Sans temps : "+sans.map(l=>"n°"+nom(l.num)+" "+nom(l.nom)).join(", ")+"</small></p>":"");
+}
+function carteVitesse(c){
+  const t=c.lignes.filter(l=>!l.absent&&l.ret!=null).sort((a,b)=>a.ret-b.ret),sans=c.lignes.filter(l=>l.absent||l.ret==null);
+  if(!t.length)return"";
+  const min=t[0].ret,max=t[t.length-1].ret,couleurs=["#22c55e","#a3e635","#facc15","#fb923c","#ef4444"];
+  const nom=v=>String(v).replace(/[&<>]/g," ");
+  return"<h2>⚡ Carte de vitesse</h2><small>Longueurs perdues sur le vainqueur par 1000 m : moins = plus rapide</small>"+t.map((l,i)=>{
+    const f=max>min?(l.ret-min)/(max-min):0,col=couleurs[Math.min(4,Math.floor(f*5))];
+    return"<div style='margin:8px 0'><b>"+(i+1)+". n°"+nom(l.num)+" "+nom(l.nom)+"</b> · "+Math.round(l.ret*100)/100+" ("+l.nret+" c.)"+"<div style='height:12px;border-radius:6px;background:"+col+";width:"+Math.round(100-f*80)+"%'></div></div>"}).join("")+
+    classementKmh(c)+
+    (sans.length?"<small>Sans données : "+sans.map(l=>"n°"+nom(l.num)+" "+nom(l.nom)).join(", ")+"</small>":"");
+}
+// le farès collé dans la liste est celui d'aujourd'hui
+function colle(l){const m=String(l).match(/\s([A-ZÀ-Ü]\.[A-ZÀ-Ü'’\- ]+?)(?=\s{2,}|\t|\s+[A-ZÀ-Ü]\.|\s*$)/i);return m?{jockey:m[1].trim().toUpperCase()}:{}}
 function comparer(texte,base={},jourj=0){
   const connus=new Map();
   for(const p of Object.values(fiches))for(const n of Object.keys(p.rows))connus.set(n,{h:{name:n,past:[]},jour:0});
@@ -228,7 +279,7 @@ function comparer(texte,base={},jourj=0){
     // les lignes sans numéro ni cheval connu (entraîneur renvoyé à la ligne) sont ignorées
     if(!n){if(m[1])sel.push({num:m[1],nom:m[2].split(/\s{2,}|\t/)[0],absent:true});continue}
     if(vus.has(n))continue;vus.add(n);
-    const c=connus.get(n);sel.push({...c.h,num:m[1]||c.h.num||"-",nom:c.h.name,jour:c.jour,past:c.h.past});
+    const c=connus.get(n);sel.push({...c.h,num:m[1]||c.h.num||"-",nom:c.h.name,jour:c.jour,past:c.h.past,...colle(m[2])});
   }
   const r=enrichir({horses:sel.filter(x=>!x.absent)}),stats=new Map(h2h(r.horses,{x:r}).map(o=>[o.h.name,o]));
   let k=0;
@@ -255,7 +306,40 @@ function comparer(texte,base={},jourj=0){
     if(l.mv!=null)l.moy=fleche(l.mv,mm,true)+l.moy;
     l.jh=fleche(l.jhn,mh)+l.jhn+"×"+(l.jhv?" ("+l.jhv+"V)":"");
   }
-  return{r,lignes};
+  // fiche du jockey à la dernière course, puis score sur 100
+  const ok2=lignes.filter(l=>!l.absent),mvs=ok2.filter(l=>l.mv!=null).map(l=>l.mv),mn=Math.min(...mvs),mx=Math.max(...mvs);
+  for(const l of ok2){
+    const h=r.horses[l.i],d=h.past[0],t=d&&new Date(quand(d.date)),z=v=>String(v).padStart(2,"0");
+    const iso=t?t.getFullYear()+"-"+z(t.getMonth()+1)+"-"+z(t.getDate()):"";
+    const rec=(base[normKey(l.nom)]?.races||[]).find(v=>v.date_iso===iso&&v.hipp===d.lieu);
+    const ancien=abr(rec?.jokey&&rec.jokey!=="-"?rec.jokey:d?.jockey),actuel=abr(l.jockey);
+    l.dj=d&&d.place?(ancien==="-"||actuel==="-"?"?":normKey(ancien)===normKey(actuel)?"✓":"X")+"/"+d.place+"/"+(d.partants||"?"):"-";
+    const formes=h.past.filter(p=>p.place&&p.partants>1).slice(0,3).map(p=>Math.max(0,1-(p.place-1)/(p.partants-1)));
+    const prix=h.past.filter(p=>p.place&&parseInt(p.dot)).map(p=>parseInt(p.dot)/p.place);
+    const rets=[],chronos=[];
+    for(const p of h.past){
+      const e=p.place?ecart(p.gaps,p.place,p.partants):"",dist=parseInt(p.dist);
+      if(!e.startsWith("≈")||!dist)continue;
+      const g=+e.slice(1);if(rets.length<5)rets.push(g/dist*1000);
+      const q=new Date(quand(p.date)),jour=q.getFullYear()+"-"+z(q.getMonth()+1)+"-"+z(q.getDate());
+      const rec=(base[normKey(l.nom)]?.races||[]).find(v=>v.date_iso===jour&&v.hipp===p.lieu),t2=secondes(rec?.time_arr)?rec.time_arr:p.temps;
+      const c=chrono(t2,p.dist,e,p.place);
+      if(c&&chronos.length<5){
+        const jk=abr(rec?.jokey&&rec.jokey!=="-"?rec.jokey:p.jockey),auj=abr(l.jockey),sj=st[normKey(jk)];
+        chronos.push({...c,date:p.date,lieu:p.lieu,jk,meme:jk==="-"||auj==="-"?"?":normKey(jk)===normKey(auj)?"✓":"X",pct:sj?Math.round(100*sj.v/sj.m)+"%":"?%"});
+      }
+    }
+    l.ret=rets.length?moyenne(rets):null;l.nret=rets.length;l.chronos=chronos;l.kmh=chronos.length?moyenne(chronos.map(c=>c.kmh)):null;
+    l.prix=prix.length?moyenne(prix):null;l.forme=formes.length?moyenne(formes):null;l.connu=h.past.length>0;
+  }
+  const maxP=Math.max(...ok2.map(l=>l.prix||0))||1,maxJ=Math.max(...ok2.map(l=>l.taux||0))||1;
+  for(const l of ok2){
+    const m=l.h2h.match(/(\d+)V-(\d+)D/),v=+m[1],p=+m[2];
+    l.score=l.connu?Math.round(35*(v+p?v/(v+p):.5)+25*(l.mv==null?.5:mx>mn?(mx-l.mv)/(mx-mn):.5)+20*(l.forme??.5)+10*(l.prix==null?.5:l.prix/maxP)+10*(l.taux==null?.5:l.taux/maxJ)):null;
+  }
+  const podium=ok2.filter(l=>l.score!=null).sort((a,b)=>b.score-a.score);
+  for(const l of ok2){const k=podium.indexOf(l);l.sc=k<0?"-":(["🥇 ","🥈 ","🥉 "][k]||"")+l.score}
+  return{r,lignes,podium};
 }
 // ARCHIVE : les courses passées des Perfs alimentent l'historique enregistré
 function archiver(found,db,arch){
@@ -313,6 +397,17 @@ function dotation(v){
 }
 const fleche=(v,moy,bas)=>Math.abs(v-moy)<.05?"🟡↔ ":(bas?v<moy:v>moy)?"🟢▲ ":"🔴▼ ";
 const moyenne=a=>a.reduce((x,y)=>x+y,0)/(a.length||1);
+// temps officiel = celui du vainqueur ; les autres sont estimés (1 longueur = 2,4 m)
+function secondes(v){const m=String(v||"").match(/^\s*(\d+)\s*['’′]\s*(\d+)(?:\D+(\d+))?/);return m?+m[1]*60+ +m[2]+(m[3]?parseFloat("0."+m[3]):0):null}
+function chrono(temps,dist,ecartTexte,place){
+  const w=secondes(temps),d=parseInt(dist);if(!w||!d)return null;
+  const reel=place===1;
+  if(!reel&&!String(ecartTexte).startsWith("≈"))return null;
+  const metres=d-(reel?0:Math.max(+String(ecartTexte).slice(1),0)*2.4),kmh=metres/w*3.6,sec=d*w/metres;
+  // hors de cette plage, la donnée est fausse
+  return kmh<30||kmh>70?null:{sec,kmh,reel,dist:d};
+}
+const ecrire=s=>{const c=Math.round(s*100),z=v=>String(v).padStart(2,"0");return Math.floor(c/6000)+"'"+z(Math.floor(c/100)%60)+'"'+z(c%100)};
 // APP
 const $=id=>document.getElementById(id),KEY="sorec_historique_db_v1";
 const esc=s=>String(s??"-").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -347,11 +442,27 @@ function renderHorses(){
   $("horses").innerHTML=keys.slice(page*100,page*100+100).map(k=>{
     const rs=[...db[k].races].sort((a,b)=>(b.date_iso||"").localeCompare(a.date_iso||"")),l=rs[0]||{},pl=rs.map(r=>parseInt(r.post_part)),o=ouverts.has(k);
     const ligne="<tr data-k='"+esc(k)+"'><td style='color:#38bdf8'>"+(o?"▼ ":"▶ ")+esc(db[k].name)+"</td>"+[rs.length,pl.filter(x=>x===1).length,pl.filter(x=>x<=3).length,court(l.date_iso,l.date),hip(l.hipp),l.post_part,abr(l.jokey),l.entrain].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>";
-    return ligne+(o?"<tr><td colspan='9' style='background:#162033'>"+rs.map(r=>esc(court(r.date_iso,r.date))+" · "+esc(hip(r.hipp))+" · <b>"+esc(r.post_part)+"</b> · "+esc(r.total_ecarts)+" · "+esc(sansPrix(r.prix))).join("<br>")+"</td></tr>":"")}).join("");
+    return ligne+(o?"<tr><td colspan='9' style='background:#162033'><div style='position:sticky;left:0;width:76vw;white-space:normal;line-height:1.5'>"+rs.map(r=>"<b>"+esc(hip(r.hipp))+"</b> · "+esc(court(r.date_iso,r.date))+" · <b>"+esc(r.post_part)+"</b> · "+esc(r.total_ecarts)+" · "+esc(sansPrix(r.prix))+esc(detailCourse(k,r))+"<br>🏇 "+esc(abr(r.jokey))+"<br><small>"+esc(chevauxCourse(k,r))+"</small>").join("<hr style='border-color:#334155'>")+"</div>"+"</td></tr>":"")}).join("");
 }
 const ouverts=new Set();
 const court=(iso,d)=>/^\d{4}-\d\d-\d\d$/.test(iso||"")?iso.slice(8)+"/"+iso.slice(5,7)+"/"+iso.slice(2,4):d||"-";
 const hip=h=>{const x=String(h||"-").replace(/^MAR[- ]/,"");return CODES[x]||x.slice(0,3)};
+function detailCourse(cle,r){
+  const c=Object.values(fiches).filter(c=>c.lieu===r.hipp&&c.rows[cle]&&dc(c.date)===court(r.date_iso,r.date));
+  const dist=c.find(x=>parseInt(x.dist))?.dist,temps=secondes(r.time_arr)?r.time_arr:c.find(x=>secondes(x.temps))?.temps;
+  const k=chrono(temps,dist,r.total_ecarts,parseInt(r.post_part));
+  return(dist?" · "+parseInt(dist)+" m":"")+(k?" · "+(k.reel?"✅ ":"≈ ")+ecrire(k.sec)+" · "+k.kmh.toFixed(1)+" km/h":"");
+}
+// nom court : premier mot (avec AL/EL), puis initiales
+function court2(n){const t=String(n).split(" "),k=/^(AL|EL)$/.test(t[0])?2:1;return t.slice(0,k).concat(t.slice(k).map(x=>x[0]+".")).join(" ")}
+function chevauxCourse(cle,r){
+  const places={};
+  for(const c of Object.values(fiches))if(c.lieu===r.hipp&&c.rows[cle]&&dc(c.date)===court(r.date_iso,r.date))Object.assign(places,c.rows);
+  return Object.entries(places).sort((a,b)=>a[1]-b[1]).map(([n,p])=>{
+    const j=abr(db[n]?.races.find(v=>v.date_iso===r.date_iso&&v.hipp===r.hipp)?.jokey);
+    return(n===cle?"➡ ":"")+p+". "+court2(db[n]?.name||n)+(j!=="-"?" ("+j+")":"");
+  }).join(" · ");
+}
 function upsert(rows,force){let added=0,skipped=0;for(const r of rows){const h=db[r.horse_key]??={name:r.name,races:[]};const i=h.races.findIndex(x=>x.race_uid===r.race.race_uid||(r.race.date_iso&&x.date_iso===r.race.date_iso&&x.hipp===r.race.hipp));if(i<0){h.races.push(r.race);added++}else if(force){h.races[i]=r.race;added++}else skipped++}return{added,skipped}}
 function render(){
   renderHorses();
@@ -387,21 +498,21 @@ $("addCompact").onclick=()=>{
   const r=upsert(rows,$("force").checked);archiverResultats(rows,fiches);coffre("readwrite").then(x=>x.put(fiches,"fiches"));save();$("status").textContent="+"+r.added+" ajoutées, "+r.skipped+" ignorées";
 };
 let comparaison,tri=null,sens=1;
-const TITRES=[["N°",l=>+l.num],["Cheval",l=>l.nom],["H2H",l=>-l.net],["Moy. Éc.",l=>l.mv],["Jky"],["Jky %",l=>l.taux==null?null:-l.taux],["J/H",l=>-l.jhn],["Jrs",l=>l.jv],["Entr."],["Dern."],["Pl."]];
+const TITRES=[["N°",l=>+l.num],["Cheval",l=>l.nom],["H2H",l=>-l.net],["Score",l=>l.score==null?null:-l.score],["Moy. Éc.",l=>l.mv],["Jky"],["Jky %",l=>l.taux==null?null:-l.taux],["J/H",l=>-l.jhn],["Dern.J"],["Jrs",l=>l.jv],["Entr."],["Dern."],["Pl."]];
 function tableau(){
   $("tetes").innerHTML=TITRES.map(([t,f],i)=>"<th data-c='"+i+"'>"+t+(f?(tri===i?(sens>0?" ▲":" ▼"):" ↕"):"")+"</th>").join("");
   if(!comparaison)return;
   const lignes=[...comparaison.lignes];
   if(tri!==null){const f=TITRES[tri][1];lignes.sort((a,b)=>{const x=a.absent?null:f(a),y=b.absent?null:f(b);if(x==null||y==null)return(x==null)-(y==null);return sens*(x>y?1:x<y?-1:0)})}
-  $("cmp").innerHTML=lignes.map(l=>l.absent?"<tr><td>"+esc(l.num)+"</td><td>"+esc(l.nom)+"</td><td colspan='9'>Non trouvé dans la base</td></tr>":
-    "<tr data-i='"+l.i+"'><td>"+esc(l.num)+"</td><td style='color:#38bdf8;text-decoration:underline'>"+esc(l.nom)+"</td>"+[l.h2h,l.moy,abr(l.jockey),l.pj,l.jh,l.jours,l.entrain,l.course,l.place].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");
+  $("cmp").innerHTML=lignes.map(l=>l.absent?"<tr><td>"+esc(l.num)+"</td><td>"+esc(l.nom)+"</td><td colspan='11'>Non trouvé dans la base</td></tr>":
+    "<tr data-i='"+l.i+"'><td>"+esc(l.num)+"</td><td style='color:#38bdf8;text-decoration:underline'>"+esc(l.nom)+"</td>"+[l.h2h,l.sc,l.moy,abr(l.jockey),l.pj,l.jh,l.dj,l.jours,l.entrain,l.course,l.place].map(v=>"<td>"+esc(v)+"</td>").join("")+"</tr>").join("");
 }
 $("tetes").onclick=e=>{const th=e.target.closest("th[data-c]");if(!th||!TITRES[th.dataset.c][1])return;const i=+th.dataset.c;sens=tri===i?-sens:1;tri=i;tableau()};
 const aujourdhui=new Date();$("jourj").value=new Date(aujourdhui-aujourdhui.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 $("compare").onclick=()=>{
   const d=$("jourj").value;
   comparaison=comparer($("names").value,db,d?new Date(d+"T00:00:00").getTime():0);const{r}=comparaison;
-  tableau();$("cmpfiche").innerHTML="";$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
+  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("vitesse").innerHTML=carteVitesse(comparaison);$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
 };
 $("jourj").onchange=()=>{if(comparaison)$("compare").onclick()};
 tableau();
@@ -439,11 +550,116 @@ const lire=async k=>{const q=(await coffre("readonly")).get(k);return new Promis
     showRaces();
   }catch(err){$("status").textContent="Erreur historique : "+(err.message||err)}
 })();
-$("effacer").onclick=()=>{$("names").value="";$("cmp").innerHTML=$("cmpfiche").innerHTML=$("cmpcom").innerHTML="";comparaison=null;$("names").focus()};
+$("effacer").onclick=()=>{$("names").value="";$("cmp").innerHTML=$("cmpfiche").innerHTML=$("cmpcom").innerHTML=$("vitesse").innerHTML=$("podium").textContent="";comparaison=null;$("names").focus()};
 $("garder").onclick=async()=>{
   await save();try{(await coffre("readwrite")).put(fiches,"fiches")}catch{}
   let protege=false;try{protege=await navigator.storage.persist()}catch{}
   $("export").onclick();
   $("status").textContent="💾 "+Object.keys(db).length+" chevaux. Fichier de sauvegarde téléchargé : gardez-le."+(protege?" Stockage protégé dans ce navigateur.":" Le navigateur ne garantit pas le stockage.");
+};
+// TEXTE DIRECT : CHEVAL J.JOCKEY ENTRAINEUR P. place/partants dotation HIP dist temps écart
+const ALIAS={KHM:"KHEMISSET",KHE:"KHEMISSET",MEK:"MEKNES",MKN:"MEKNES",MRK:"MARRAKECH",MAR:"MARRAKECH",CAS:"CASABLANCA",CASA:"CASABLANCA",SET:"SETTAT",JAD:"EL JADIDA",JDA:"EL JADIDA",EJD:"EL JADIDA"};
+// corrige les courses déjà enregistrées avec un code
+function corrigerCodes(base,arch){
+  for(const h of Object.values(base)){
+    const vus=new Set();
+    h.races=(h.races||[]).filter(r=>{if(!ALIAS[r.hipp])return true;r.hipp=ALIAS[r.hipp];return true})
+      .filter(r=>{if(!r.date_iso||!/^(TXT|PERFS)/.test(r.race_uid))return true;const k=r.date_iso+r.hipp;if(vus.has(k))return false;vus.add(k);return true});
+  }
+  for(const c of Object.values(arch))if(ALIAS[c.lieu])c.lieu=ALIAS[c.lieu];
+}
+const LIGNE=/^\s*(.+?)\s+([A-Z]\..+?)\s+(\d{1,2})\s*\/\s*(\d{1,2})\s+(?:(\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2}))\s+)?(\d+)\s+([A-Z][A-Z ]*?)\s+(\d{3,4})\s*m\s+(?:(\d{1,2}\s*['’′]\S*)\s+)?(-?\s*(?:[\d\/]|NEZ|ENC|CTE|C-|C\b|TET|TTE|TETE|LOIN|LONGE).*?)\s*$/i;
+const dateLigne=v=>{const[j,mo,a]=v.split("/");return j.padStart(2,"0")+" "+MOIS[mo-1]+" "+(a.length===2?"20"+a:a)};
+const COMPOSE=["EL","AL","BEN","AIT","ABI"];
+function gens(s){
+  const t=s.trim().split(/\s+/);let i=t.length-1;
+  while(i>0&&/^([A-Z]\.)+$/i.test(t[i]))i--;
+  while(i>1&&COMPOSE.includes(t[i-1].toUpperCase())&&!COMPOSE.includes(t[i-2].replace(/^[A-Z]\./i,"").toUpperCase()))i--;
+  return[t.slice(0,i).join(" "),t.slice(i).join(" ")];
+}
+// nom complet seulement s'il n'y a qu'un jockey connu possible
+function jockeyComplet(court,connus){
+  const m=court.match(/^([A-Z])\.(.+?)(?:\s+([A-Z])\.)?$/i);if(!m)return court;
+  const nom=normKey(m[2]),ini=normKey(m[3]||m[1]);
+  const c=[...connus].filter(n=>{const x=" "+normKey(n)+" ";if(!x.includes(" "+nom+" "))return false;return x.replace(" "+nom+" "," ").replace(/^ (MR|MME|MLLE) /," ").trim().startsWith(ini)});
+  return c.length===1?c[0]:court;
+}
+function ajouterDirect(texte,dateSaisie,base,arch){
+  corrigerCodes(base,arch);
+  const lus=[],rejets=[],inconnus=new Set();
+  for(const l of texte.split("\n")){
+    if(!l.trim())continue;
+    const m=l.match(LIGNE);if(!m){rejets.push(l.trim().slice(0,30));continue}
+    const[jk,entr]=gens(m[2]),hipp=normKey(m[7]),lieu=ALIAS[hipp]||(Object.keys(CODES).includes(hipp)?hipp:"");
+    if(!lieu){inconnus.add(hipp);continue}
+    const jetons=m[10].replace(/^-\s*/,"").split("+").map(x=>x.trim().toUpperCase());
+    lus.push({n:normKey(m[1]),nom:m[1].trim().toUpperCase(),jk,entr,place:+m[3],partants:+m[4],jour:m[5]?dateLigne(m[5]):"",dot:m[6],hipp:lieu,dist:m[8],temps:m[9]||"-",moins:m[10].startsWith("-"),jetons});
+  }
+  const courses=new Map();
+  for(const x of lus){const k=[x.jour,x.dot,x.hipp,x.dist,x.partants].join("|");if(!courses.has(k))courses.set(k,[]);courses.get(k).push(x)}
+  const connus=new Set();
+  for(const h of Object.values(base)){if(/^(MR|MME|MLLE) /.test(h.jockey||""))connus.add(h.jockey);for(const r of h.races||[])if(/^(MR|MME|MLLE) /.test(r.jokey||""))connus.add(r.jokey)}
+  let ajout=0,maj=0;const sansDate=[];
+  for(const g of courses.values()){
+    const a=g[0];
+    // course déjà connue : même hippodrome, distance, et un cheval au même rang
+    const trouvees=Object.values(arch).filter(c=>c.lieu===a.hipp&&c.dist===a.dist&&g.some(x=>c.rows[x.n]===x.place)&&(!c.dot||c.dot==="-"||c.dot===a.dot));
+    let date;
+    if(a.jour)date=a.jour;
+    else if(dateSaisie){const[y,mo,j]=dateSaisie.split("-");date=j+" "+MOIS[mo-1]+" "+y}
+    else{sansDate.push(...g.map(x=>x.nom));continue}
+    const t=new Date(quand(date)),z=v=>String(v).padStart(2,"0"),iso=t.getFullYear()+"-"+z(t.getMonth()+1)+"-"+z(t.getDate());
+    let c=trouvees.find(v=>v.date===date);
+    if(!c){const k=normKey([date,a.hipp,a.dist,a.dot].join(" "));c=arch[k]??={date,lieu:a.hipp,dist:a.dist,nom:a.dot,dot:a.dot,partants:a.partants,gaps:"",rows:{},poids:{}}}
+    c.partants=a.partants;
+    if(secondes(a.temps))c.temps=a.temps;
+    // la ligne du dernier arrivé donne toute la suite des écarts
+    const dernier=g.reduce((p,x)=>x.place>p.place?x:p);
+    if(dernier.place>1&&dernier.jetons.length===dernier.place-1&&dernier.jetons.every(v=>valeur(v)!==null)&&dernier.jetons.length>=liste(c.gaps,c.partants).length)c.gaps=dernier.jetons.join(" - ");
+    for(const x of g){
+      c.rows[x.n]=x.place;
+      const connuTout=x.jetons.every(v=>valeur(v)!==null),somme=x.jetons.reduce((s,v)=>s+(valeur(v)||0),0);
+      const e=connuTout?"≈"+rond(x.moins?-somme:somme):"⚠️",jockey=jockeyComplet(x.jk,connus);
+      const h=base[x.n]??={name:x.nom,races:[]};
+      let r=h.races.find(v=>v.date_iso===iso&&v.hipp===x.hipp);
+      if(r)maj++;else{r={race_uid:["TXT",iso,x.hipp,x.n].join("|"),date:iso.split("-").reverse().join("/"),date_iso:iso,hipp:x.hipp,prix:c.nom,cheval:h.name,num:"-"};h.races.push(r);ajout++}
+      Object.assign(r,{post_part:x.place+"/"+x.partants,total_ecarts:e,gap_num:connuTout?+e.slice(1):99,time_arr:x.temps,jokey:jockey,entrain:x.entr||"-"});
+    }
+  }
+  if(inconnus.size)rejets.push("hippodrome inconnu : "+[...inconnus].join(", "));
+  return{ajout,maj,rejets,sansDate};
+}
+const ancienCompact=$("addCompact").onclick;
+let enAttente=false;
+const isoDate=v=>{const m=String(v).trim().match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4}|\d{2})$/);if(m&&m[3].length===2)m[3]="20"+m[3];return m&&+m[2]>=1&&+m[2]<=12&&+m[1]>=1&&+m[1]<=31?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):""};
+$("cdate").onchange=()=>{if(enAttente&&isoDate($("cdate").value))$("addCompact").onclick()};
+$("vider").onclick=()=>{$("compact").value=$("cdate").value=$("cmsg").textContent="";$("cdate").style.border="";enAttente=false;$("compact").focus()};
+const ajouterTexte=async()=>{
+  const lignes=$("compact").value.split("\n"),barres=lignes.filter(l=>l.includes("|")),directes=lignes.filter(l=>l.trim()&&!l.includes("|"));
+  if(barres.length){const tout=$("compact").value;$("compact").value=barres.join("\n");await ancienCompact();if(!directes.length)return;$("compact").value=tout}
+  // une ligne contenant seulement une date (JJ/MM/AAAA) peut précéder les résultats
+  const DATE=/^\s*(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\s*$/,d=directes.map(l=>l.match(DATE)).find(Boolean),z=v=>v.padStart(2,"0");
+  const b=ajouterDirect(directes.filter(l=>!DATE.test(l)).join("\n"),d?d[3]+"-"+z(d[2])+"-"+z(d[1]):"",db,fiches);
+  let memo="";
+  try{await save();(await coffre("readwrite")).put(fiches,"fiches")}catch(err){memo=" ⚠️ Non enregistré sur ce téléphone : "+(err.message||err);try{render()}catch{}}
+  $("status").textContent="✅ "+b.ajout+" ajoutées, "+b.maj+" mises à jour."+(b.sansDate.length?" ⚠️ "+b.sansDate.length+" lignes sans date ignorées : "+b.sansDate.join(", "):"")+(b.rejets.length?" ⚠️ Lignes non lues : "+b.rejets.join(" / "):"");
+  $("status").textContent+=memo;$("cmsg").textContent=$("status").textContent;
+  enAttente=false;
+  $("cdate").style.border=enAttente?"3px solid #f87171":"";
+  if(enAttente){$("cmsg").textContent+=" — Tapez leur date ci-dessus (JJ/MM/AA).";$("cdate").scrollIntoView({behavior:"smooth",block:"center"})}
+};
+$("addCompact").onclick=async()=>{$("cmsg").textContent="⏳ Lecture…";try{await ajouterTexte();if($("cmsg").textContent==="⏳ Lecture…")$("cmsg").textContent=$("compact").value.trim()?$("status").textContent:"Collez d’abord le texte."}catch(err){$("cmsg").textContent="❌ Erreur : "+(err.message||err)}};
+$("netto").onclick=()=>{$("status").textContent=""};
+let aSupprimer="";
+$("suppr").onclick=async()=>{
+  const iso=isoDate($("sdate").value);if(!iso){$("cmsg").textContent="Tapez la date : JJ/MM/AA";return}
+  const vise=r=>r.date_iso===iso&&String(r.race_uid).startsWith("TXT");
+  const n=Object.values(db).reduce((t,h)=>t+h.races.filter(vise).length,0);
+  if(aSupprimer!==iso){aSupprimer=iso;$("cmsg").textContent=n+" lignes collées à cette date. Appuyez encore sur Supprimer pour confirmer.";return}
+  for(const[c,h]of Object.entries(db)){h.races=h.races.filter(r=>!vise(r));if(!h.races.length)delete db[c]}
+  const[a,m,j]=iso.split("-"),jour=j+" "+MOIS[m-1]+" "+a;
+  for(const[c,v]of Object.entries(fiches))if(v.date===jour&&v.nom===v.dot)delete fiches[c];
+  aSupprimer="";await save();(await coffre("readwrite")).put(fiches,"fiches");
+  $("cmsg").textContent="✅ "+n+" lignes supprimées.";
 };
 </script></body></html>
