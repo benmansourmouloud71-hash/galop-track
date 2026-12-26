@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V40 SOREC Historique &amp; Comparaison</title>
+<title>V41 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V40)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V41)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -26,7 +26,7 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <label>📅 Date du jour <input type="date" id="jourj"></label>
 <textarea id="names" placeholder="Collez la liste : N°  Cheval  Jockey  Entraîneur"></textarea><button id="compare">Comparer</button><button class="danger" id="effacer">🗑 Effacer les partants (course suivante)</button>
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
-<div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
+<div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
 <p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
@@ -255,6 +255,27 @@ function classementKmh(c){
       "<tr style='"+fond+"'><td colspan='4' style='"+td+";text-align:left;padding:2px 8px 7px'>⚔️ "+rencontre(c.r.horses,x,l.num)+"</td></tr>"}).join("")+"</table></div>"}).join("")+
     (sans.length?"<p><small>Sans temps : "+sans.map(l=>"n°"+nom(l.num)+" "+nom(l.nom)).join(", ")+"</small></p>":"");
 }
+// Tableau km/h par distance et hippodrome
+const vue={ouvert:true,dist:new Set(),lieu:new Set(),tri:"moy",sens:1};
+function tableauDistances(c){
+  const nom=v=>String(v).replace(/[&<>]/g," "),ls=c.lignes.filter(l=>!l.absent);
+  const tous=ls.flatMap(l=>l.tous||[]);if(!tous.length)return"";
+  const dists=[...new Set(tous.map(x=>x.dist))].sort((a,b)=>b-a),lieux=[...new Set(tous.map(x=>hip(x.lieu)))].sort();
+  const cols=[...new Set(tous.map(x=>x.dist+" "+hip(x.lieu)))].filter(k=>{const[d,h]=k.split(" ");return!vue.dist.has(d)&&!vue.lieu.has(h)}).sort((a,b)=>parseInt(b)-parseInt(a)||a.localeCompare(b));
+  const t=ls.map(l=>{const v={};let tot=[];for(const k of cols){const a=(l.tous||[]).filter(x=>x.dist+" "+hip(x.lieu)===k).map(x=>x.kmh);if(a.length){v[k]={m:moyenne(a),n:a.length};tot=tot.concat(a)}}return{l,v,moy:tot.length?moyenne(tot):null}});
+  const tri=cols.includes(vue.tri)?vue.tri:"moy",val=x=>tri==="moy"?x.moy:x.v[tri]?.m??null;
+  t.sort((a,b)=>{const x=val(a),y=val(b);return x==null||y==null?(x==null)-(y==null):vue.sens*(y-x)});
+  const rang=k=>t.map(x=>k==="moy"?x.moy:x.v[k]?.m).filter(v=>v!=null).sort((a,b)=>b-a);
+  const rangs=Object.fromEntries(["moy",...cols].map(k=>[k,rang(k)]));
+  const cell=(v,k,n)=>{if(v==null)return"<td style='text-align:center;color:#64748b'>—</td>";const i=rangs[k].indexOf(v),[f,e]=[["#facc15","#000"],["#22c55e","#000"],["#38bdf8","#000"]][i]||["transparent","#f8fafc"];return"<td style='text-align:center'><span style='background:"+f+";color:"+e+";border-radius:6px;padding:2px 7px;font-weight:700'>"+v.toFixed(1)+"</span>"+(n?"<br><small style='color:#94a3b8'>"+n+" c.</small>":"")+"</td>"};
+  const puce=(type,v,texte)=>{const on=!vue[type].has(String(v));return"<button data-"+type+"='"+v+"' style='padding:5px 10px;background:"+(on?"#38bdf8":"#334155")+";color:"+(on?"#061224":"#94a3b8")+"'>"+(on?"✓ ":"")+texte+"</button>"};
+  const tete=(k,texte)=>"<th data-col='"+k+"' style='text-align:center;background:#0f172a;position:sticky;top:0'>"+texte+"<br>"+(tri===k?(vue.sens>0?"▼":"▲"):"↕")+"</th>";
+  const fixe="position:sticky;left:0;background:#162033;white-space:normal;min-width:105px";
+  return"<h2>🏆 km/h par distance et hippodrome</h2><button data-ouvrir='1'>"+(vue.ouvert?"🙈 Masquer":"👁 Afficher")+"</button>"+(vue.ouvert?
+    "<div><small>Distances :</small> "+dists.map(d=>puce("dist",d,d+" m")).join("")+"</div><div><small>Hippodromes :</small> "+lieux.map(h=>puce("lieu",h,nom(h))).join("")+"</div>"+
+    "<small>Touchez un titre : plus rapide → plus lent. 🟨 1er 🟩 2e 🟦 3e de la colonne.</small><div style='overflow:auto;max-height:70vh'><table><tr><th style='"+fixe+";top:0;z-index:2'>Cheval</th>"+tete("moy","Moy.")+cols.map(k=>{const[d,h]=k.split(" ");return tete(k,d+" m<br>"+nom(h))}).join("")+"</tr>"+
+    t.map((x,i)=>"<tr><td style='"+fixe+"'>"+(i+1)+". <b>n°"+nom(x.l.num)+"</b> "+nom(x.l.nom)+"</td>"+cell(x.moy,"moy")+cols.map(k=>cell(x.v[k]?.m,k,x.v[k]?.n)).join("")+"</tr>").join("")+"</table></div>":"");
+}
 // le farès collé dans la liste est celui d'aujourd'hui
 function colle(l){const m=String(l).match(/\s([A-ZÀ-Ü]\.[A-ZÀ-Ü'’\- ]+?)(?=\s{2,}|\t|\s+[A-ZÀ-Ü]\.|\s*$)/i);return m?{jockey:m[1].trim().toUpperCase()}:{}}
 function comparer(texte,base={},jourj=0){
@@ -314,12 +335,12 @@ function comparer(texte,base={},jourj=0){
       const q=new Date(quand(p.date)),jour=q.getFullYear()+"-"+z(q.getMonth()+1)+"-"+z(q.getDate());
       const rec=(base[normKey(l.nom)]?.races||[]).find(v=>v.date_iso===jour&&v.hipp===p.lieu),t2=secondes(rec?.time_arr)?rec.time_arr:p.temps;
       const c=chrono(t2,p.dist,e,p.place);
-      if(c&&chronos.length<5){
+      if(c){
         const jk=abr(rec?.jokey&&rec.jokey!=="-"?rec.jokey:p.jockey),auj=abr(l.jockey),sj=st[normKey(jk)];
         chronos.push({...c,date:p.date,lieu:p.lieu,jk,meme:jk==="-"||auj==="-"?"?":normKey(jk)===normKey(auj)?"✓":"X",pct:sj?Math.round(100*sj.v/sj.m)+"%":"?%"});
       }
     }
-    l.ret=rets.length?moyenne(rets):null;l.nret=rets.length;l.chronos=chronos;l.kmh=chronos.length?moyenne(chronos.map(c=>c.kmh)):null;
+    l.ret=rets.length?moyenne(rets):null;l.nret=rets.length;l.tous=chronos;l.chronos=chronos.slice(0,5);l.kmh=l.chronos.length?moyenne(l.chronos.map(c=>c.kmh)):null;
     l.prix=prix.length?moyenne(prix):null;l.forme=formes.length?moyenne(formes):null;l.connu=h.past.length>0;
   }
   const maxP=Math.max(...ok2.map(l=>l.prix||0))||1,maxJ=Math.max(...ok2.map(l=>l.taux||0))||1;
@@ -502,7 +523,7 @@ const aujourdhui=new Date();$("jourj").value=new Date(aujourdhui-aujourdhui.getT
 $("compare").onclick=()=>{
   const d=$("jourj").value;
   comparaison=comparer($("names").value,db,d?new Date(d+"T00:00:00").getTime():0);const{r}=comparaison;
-  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("vitesse").innerHTML=classementKmh(comparaison);$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
+  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("tabdist").innerHTML=tableauDistances(comparaison);$("vitesse").innerHTML=classementKmh(comparaison);$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
 };
 $("jourj").onchange=()=>{if(comparaison)$("compare").onclick()};
 tableau();
@@ -540,7 +561,7 @@ const lire=async k=>{const q=(await coffre("readonly")).get(k);return new Promis
     showRaces();
   }catch(err){$("status").textContent="Erreur historique : "+(err.message||err)}
 })();
-$("effacer").onclick=()=>{$("names").value="";$("cmp").innerHTML=$("cmpfiche").innerHTML=$("cmpcom").innerHTML=$("vitesse").innerHTML=$("podium").textContent="";comparaison=null;$("names").focus()};
+$("effacer").onclick=()=>{$("names").value="";$("cmp").innerHTML=$("cmpfiche").innerHTML=$("cmpcom").innerHTML=$("vitesse").innerHTML=$("tabdist").innerHTML=$("podium").textContent="";comparaison=null;$("names").focus()};
 $("garder").onclick=async()=>{
   await save();try{(await coffre("readwrite")).put(fiches,"fiches")}catch{}
   let protege=false;try{protege=await navigator.storage.persist()}catch{}
@@ -652,5 +673,12 @@ $("suppr").onclick=async()=>{
   for(const[c,v]of Object.entries(fiches))if(v.date===jour&&v.nom===v.dot)delete fiches[c];
   aSupprimer="";await save();(await coffre("readwrite")).put(fiches,"fiches");
   $("cmsg").textContent="✅ "+n+" lignes supprimées.";
+};
+$("tabdist").onclick=e=>{
+  const b=e.target.closest("[data-ouvrir],[data-dist],[data-lieu],[data-col]");if(!b)return;const d=b.dataset;
+  if(d.ouvrir)vue.ouvert=!vue.ouvert;
+  else if(d.col){vue.sens=vue.tri===d.col?-vue.sens:1;vue.tri=d.col}
+  else{const s=d.dist?vue.dist:vue.lieu,v=d.dist||d.lieu;s.delete(v)||s.add(v)}
+  $("tabdist").innerHTML=tableauDistances(comparaison);
 };
 </script></body></html>
