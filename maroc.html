@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V54 SOREC Historique &amp; Comparaison</title>
+<title>V55 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -28,8 +28,8 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
 <div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
 <div class="card"><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
-<p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (لا يُحفظ). 3) اختر الفيديو، حدّد المقطع، ثم اضغط «قص وتحليل». يُرسل الفيديو إلى Google.</small></p>
-<input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
+<p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (يُحفظ إذا ضغطت «حفظ المفتاح»). 3) اختر الفيديو، حدّد المقطع، ثم اضغط «قص وتحليل». يُرسل الفيديو إلى Google.</small></p>
+<div style="display:flex;gap:8px;margin-bottom:6px"><button id="gardercle">💾 حفظ المفتاح</button><button class="danger" id="oubliercle">🗑 حذف المفتاح المحفوظ</button></div><input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
 <input type="text" id="modele" value="gemini-3.8-flash">
 <label style="display:block;margin-bottom:8px"><input type="checkbox" id="auto" checked> ⚡ تلقائي: حلّل آخر 60 ثانية فور اختيار الفيديو</label><label class="btn" for="video">🎥 اختر الفيديو</label><input id="video" type="file" accept="video/*">
 <div id="coupe" dir="rtl" hidden>
@@ -840,6 +840,14 @@ $("copier").onclick=async()=>{
   try{await navigator.clipboard.writeText(t);ok=true}catch{const z=document.createElement("textarea");z.value=t;document.body.append(z);z.select();ok=document.execCommand("copy");z.remove()}
   b.textContent=ok?"✅ تم النسخ":"❌ تعذر النسخ";
 };
+
+const mem={lire:k=>{try{return localStorage.getItem(k)||""}catch{return""}},ecrire:(k,x)=>{try{x?localStorage.setItem(k,x):localStorage.removeItem(k);return true}catch{return false}}};
+$("cle").value=mem.lire("sorec_cle");$("names").value=mem.lire("sorec_partants");
+$("names").addEventListener("input",()=>mem.ecrire("sorec_partants",$("names").value));
+$("compare").addEventListener("click",()=>mem.ecrire("sorec_partants",$("names").value));
+$("effacer").addEventListener("click",()=>mem.ecrire("sorec_partants",""));
+$("gardercle").onclick=()=>{const k=$("cle").value.trim();$("gardercle").textContent=k&&mem.ecrire("sorec_cle",k)?"✅ حُفظ المفتاح":"❌ لم يُحفظ"};
+$("oubliercle").onclick=()=>{mem.ecrire("sorec_cle","");$("cle").value="";$("gardercle").textContent="💾 حفظ المفتاح"};
 
 // Vidéos dans la fiche de chaque cheval
 async function lireV(k){const s=await coffre("readonly");return new Promise((ok,ko)=>{const q=s.get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})}
