@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V51 SOREC Historique &amp; Comparaison</title>
+<title>V54 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -31,14 +31,14 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (لا يُحفظ). 3) اختر الفيديو، حدّد المقطع، ثم اضغط «قص وتحليل». يُرسل الفيديو إلى Google.</small></p>
 <input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
 <input type="text" id="modele" value="gemini-3.8-flash">
-<label class="btn" for="video">🎥 اختر الفيديو</label><input id="video" type="file" accept="video/*">
+<label style="display:block;margin-bottom:8px"><input type="checkbox" id="auto" checked> ⚡ تلقائي: حلّل آخر 60 ثانية فور اختيار الفيديو</label><label class="btn" for="video">🎥 اختر الفيديو</label><input id="video" type="file" accept="video/*">
 <div id="coupe" dir="rtl" hidden>
 <video id="apercu" controls muted playsinline preload="auto" style="width:100%;max-height:260px;margin-top:8px;background:#000"></video>
 <p><button type="button" data-fin="30">آخر 30 ثانية</button> <button type="button" data-fin="60">آخر 60 ثانية</button> <button type="button" data-fin="120">آخر دقيقتين</button></p>
 <p>البداية (ثانية): <input type="number" id="debut" min="0" step="1" style="width:5em"> <button type="button" id="icidebut">⏱ من هنا</button></p>
 <p>النهاية (ثانية): <input type="number" id="fin" min="0" step="1" style="width:5em"> <button type="button" id="icifin">⏱ إلى هنا</button></p>
 <button type="button" id="couper">✂️ قص وتحليل</button></div>
-<button id="copier">📋 نسخ الأرقام والخيول والفرسان</button><div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
+<input type="text" id="vtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="vdate"></label> <label>🕒 <input type="time" id="vheure"></label><br><button id="copier">📋 نسخ الأرقام والخيول والفرسان</button><div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
 <p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
@@ -146,7 +146,7 @@ function fiche(h,field){
   const safe=v=>String(v??"-").replace(/[&<>]/g," ");
   return"<h2>📋 "+safe(h.num+" "+h.name)+"</h2>"+(h.past.length?h.past.map(p=>{
     const rows=Object.entries(p.rows||{}).sort((a,b)=>a[1]-b[1]).map(([n,pos])=>{const x=today.get(n),mark=n===me?"➡️":x&&p.place?(p.place<pos?"🟢":"🔴"):"▫️";const t=mark+" "+pos+". "+safe(n)+(x?" (n°"+x.num+" aujourd’hui)":"");return n===me?"<b>"+t+"</b>":t}).join("<br>");
-    return"<div style='border-top:1px solid #334155;padding:8px 0;line-height:1.6'><b>"+safe(p.date)+" · "+safe(p.lieu)+"</b><br>"+"🏆 "+(c=>c?(c.reel?"✅ ":"≈ ")+ecrire(c.sec)+" · "+c.kmh.toFixed(1)+" km/h<br>":"")(chrono(p.temps,p.dist,p.place?ecart(p.gaps,p.place,p.partants):"",p.place))+safe(sansPrix(p.nom))+" · Dot. : <b>"+safe(p.dot)+"</b> · "+safe(p.dist)+" m<br>Place : <b>"+(p.place?p.place+"/"+p.partants:"⚠️")+"</b> · Poids : "+safe(p.poids)+" · Écart au 1er : "+(p.place?ecart(p.gaps,p.place,p.partants):"-")+"<br>"+rows+"</div>"}).join(""):"<p>Aucune course passée dans le fichier.</p>");
+    return"<div style='border-top:1px solid #334155;padding:8px 0;line-height:1.6'><b>"+safe(p.date)+" · "+safe(p.lieu)+"</b><span data-course='"+encodeURIComponent([p.date,p.lieu,p.nom].join("|"))+"'></span><br>"+"🏆 "+(c=>c?(c.reel?"✅ ":"≈ ")+ecrire(c.sec)+" · "+c.kmh.toFixed(1)+" km/h<br>":"")(chrono(p.temps,p.dist,p.place?ecart(p.gaps,p.place,p.partants):"",p.place))+safe(sansPrix(p.nom))+" · Dot. : <b>"+safe(p.dot)+"</b> · "+safe(p.dist)+" m<br>Place : <b>"+(p.place?p.place+"/"+p.partants:"⚠️")+"</b> · Poids : "+safe(p.poids)+" · Écart au 1er : "+(p.place?ecart(p.gaps,p.place,p.partants):"-")+"<br>"+rows+"</div>"}).join(""):"<p>Aucune course passée dans le fichier.</p>");
 }
 // Courses passées réunissant au moins deux partants, avec l'écart entre eux
 function cumul(p,pos){
@@ -750,7 +750,7 @@ $("video").onchange=e=>{
   const f=e.target.files[0];e.target.value="";if(!f||occupe)return;
   const v=$("apercu");if(v.src)URL.revokeObjectURL(v.src);
   source=f;$("coupe").hidden=false;$("analyse").textContent="";
-  v.onloadedmetadata=()=>segment(30);
+  v.onloadedmetadata=()=>{const a=$("auto").checked;segment(a?60:30);if(a)$("couper").click()};
   v.onerror=()=>{$("analyse").textContent="❌ المتصفح لا يستطيع قراءة هذا الفيديو."};
   v.src=URL.createObjectURL(f);
 };
@@ -807,9 +807,9 @@ $("couper").onclick=async()=>{
 
 async function analyser(f,cle,out){
   const noms=comparaison?comparaison.lignes.map(l=>normKey(l.nom)):[];
-  const id=Date.now(),partantsListe=(comparaison?comparaison.lignes.map(l=>l.num+" - "+l.nom+" - "+(l.jockey||"-")).join("\n"):"");let memo="";
+  const id=Date.now(),info={titre:$("vtitre").value.trim(),jour:$("vdate").value,heure:$("vheure").value},partantsListe=(comparaison?comparaison.lignes.map(l=>l.num+" - "+l.nom+" - "+(l.jockey||"-")).join("\n"):"");let memo="";
   // le clip est enregistré avant l'envoi : il reste même si Gemini échoue
-  if(noms.length)try{await ecrireV("clip|"+id,f);await majVideos(l=>[...l,{id,date:new Date().toLocaleDateString("fr-FR"),noms,liste:partantsListe,rapport:""}]);memo="💾 حُفظ المقطع في سجل "+noms.length+" خيول.";navigator.storage?.persist?.()}
+  if(noms.length)try{await ecrireV("clip|"+id,f);await majVideos(l=>[...l,{id,date:new Date().toLocaleDateString("fr-FR"),noms,...info,nums:Object.fromEntries((comparaison?comparaison.lignes:[]).map(l=>[normKey(l.nom),l.num])),liste:partantsListe,rapport:""}]);memo="💾 حُفظ المقطع في سجل "+noms.length+" خيول.";navigator.storage?.persist?.()}
   catch(err){memo="⚠️ لم يُحفظ المقطع: "+(err.message||err)}
   else memo="⚠️ لم يُحفظ المقطع: اضغط Comparer أولاً.";
   const stop=new AbortController(),debut=Date.now();let phase="تجهيز المقطع";
@@ -818,11 +818,12 @@ async function analyser(f,cle,out){
   try{
     const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=ko;r.readAsDataURL(f)});
     const partants=comparaison?comparaison.lignes.map(l=>l.num+" "+l.nom+" (الفارس: "+(l.jockey||"-")+")").join("، "):"غير معروفين";
-    const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه.";
+    const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه. في الآخر اكتب سطراً لكل مشارك بهذا الشكل بالضبط: #الرقم: كيف كان سباقه باختصار.";
     phase="الإرسال وانتظار رد Gemini (4 دقائق كحد أقصى)";montrer();
-    const rep=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",signal:stop.signal,headers:{"x-goog-api-key":cle,"Content-Type":"application/json"},
-      body:JSON.stringify({model:$("modele").value.trim(),input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:2}},{type:"text",text:texte}],generation_config:{thinking_level:"low"}})});
-    const j=await rep.json();
+    const envoyer=model=>fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",signal:stop.signal,headers:{"x-goog-api-key":cle,"Content-Type":"application/json"},
+      body:JSON.stringify({model,input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:2}},{type:"text",text:texte}],generation_config:{thinking_level:"low"}})});
+    let rep=await envoyer($("modele").value.trim()),j=await rep.json();
+    if(!rep.ok&&(rep.status===503||/high demand/i.test(j.error?.message))){phase="النموذج مزدحم، أجرّب النموذج الخفيف";montrer();rep=await envoyer("gemini-3.5-flash-lite");j=await rep.json()}
     if(!rep.ok)throw new Error(j.error?.message||"HTTP "+rep.status);
     const t=(j.steps||[]).filter(x=>x.type==="model_output").flatMap(x=>x.content||[]).map(x=>x.text||"").join("");
     clearInterval(tic);
@@ -850,15 +851,27 @@ async function montrerVideos(zone){
   zone.dataset.pret=1;
   const nom=decodeURIComponent(zone.dataset.videos),liste=(await lireV("videos")||[]).filter(x=>x.noms.includes(nom)).reverse();
   if(!liste.length)return;
+  const courses=[...zone.parentElement.querySelectorAll("[data-course]")];
   zone.innerHTML="<h3>🎥 الفيديوهات ("+liste.length+")</h3>";
   for(const x of liste){
     const d=document.createElement("details");d.dir="rtl";
     d.innerHTML="<summary></summary><video controls playsinline style='width:100%'></video><p style='white-space:pre-wrap'></p><button class='danger'>🗑 حذف</button>";
-    d.querySelector("summary").textContent="سباق محفوظ بتاريخ "+x.date;
+    const memeJour=c=>{const t=quand(decodeURIComponent(c.dataset.course).split("|")[0]);return !!t&&new Date(t).toLocaleDateString("sv")===x.jour};
+    const place=courses.find(c=>x.course?c.dataset.course===x.course:x.jour&&memeJour(c));
+    const titre=[x.titre,x.jour,x.heure].filter(Boolean).join(" · ");
+    d.querySelector("summary").textContent=(place?"▶️ فيديو هذا السباق ":"🎬 فيديو "+(titre?"":"(حُفظ "+x.date+") "))+titre;
+    const choix=document.createElement("select");
+    choix.add(new Option("📌 اربطه بسباق…",""));
+    courses.forEach(c=>choix.add(new Option(decodeURIComponent(c.dataset.course).split("|").join(" · "),c.dataset.course)));
+    choix.value=place?place.dataset.course:"";choix.style.maxWidth="100%";
+    choix.onchange=async()=>{await majVideos(l=>l.map(y=>y.id===x.id?{...y,course:choix.value}:y));const f=zone.parentElement;zone.innerHTML="";f.querySelectorAll("[data-course]").forEach(c=>c.innerHTML="");await montrerVideos(zone)};
+    d.append(choix);
     d.querySelector("p").textContent=(x.liste?x.liste+"\n\n":"")+(x.rapport||"بدون تقرير");
     d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+x.id);if(blob)v.src=URL.createObjectURL(blob)}};
     d.querySelector("button").onclick=async()=>{if(!confirm("حذف هذا الفيديو من كل الخيول؟"))return;await majVideos(l=>l.filter(y=>y.id!==x.id));await ecrireV("clip|"+x.id);d.remove()};
-    zone.append(d);
+    (place||zone).append(d);
+    const n=x.nums?.[nom],ligne=n&&x.rapport.split("\n").find(l=>new RegExp("^[\\s*-]*#\\s*"+n+"(?!\\d)").test(l));
+    if(ligne){const r=document.createElement("div");r.dir="rtl";r.textContent="🐎 "+ligne.replace(/\*/g,"");d.before(r)}
   }
 }
 new MutationObserver(()=>document.querySelectorAll("[data-videos]:not([data-pret])").forEach(montrerVideos)).observe(document.body,{childList:true,subtree:true});
