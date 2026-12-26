@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V47 SOREC Historique &amp; Comparaison</title>
+<title>V48 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V47)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V48)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -27,6 +27,12 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <textarea id="names" placeholder="Collez la liste : N°  Cheval  Jockey  Entraîneur"></textarea><button id="compare">Comparer</button><button class="danger" id="effacer">🗑 Effacer les partants (course suivante)</button>
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
 <div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
+<div class="card"><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
+<p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (لا يُحفظ). 3) اختر مقطعاً أقل من 14 ميغابايت، فيبدأ التحليل. يُرسل الفيديو إلى Google.</small></p>
+<input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
+<input type="text" id="modele" value="gemini-3.8-flash">
+<label class="btn" for="video">🎥 اختر الفيديو</label><input id="video" type="file" accept="video/*">
+<div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
 <p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
@@ -730,4 +736,22 @@ $("tabdist").onclick=e=>{
   $("tabdist").innerHTML=tableauDistances(comparaison);
 };
 $("vitesse").onclick=e=>{const b=e.target.closest("[data-tout]");if(b)b.closest("[data-liste]").querySelectorAll("[data-carte]").forEach(d=>d.open=!!b.dataset.tout)};
+// Analyse vidéo : la page envoie le clip à Gemini et affiche sa réponse
+$("video").onchange=async e=>{
+  const f=e.target.files[0],out=$("analyse"),cle=$("cle").value.trim();e.target.value="";if(!f)return;
+  if(!cle){out.textContent="⚠️ ضع المفتاح أولاً ثم اختر الفيديو.";return}
+  if(f.size>14*1024*1024){out.textContent="⚠️ المقطع "+(f.size/1048576).toFixed(1)+" MB. قصّه إلى أقل من 14 MB.";return}
+  out.textContent="⏳ جارٍ الإرسال والتحليل…";
+  try{
+    const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=ko;r.readAsDataURL(f)});
+    const partants=comparaison?comparaison.lignes.map(l=>l.num+" "+l.nom).join("، "):"غير معروفين";
+    const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه.";
+    const rep=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",headers:{"x-goog-api-key":cle,"Content-Type":"application/json"},
+      body:JSON.stringify({model:$("modele").value.trim(),input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:3}},{type:"text",text:texte}]})});
+    const j=await rep.json();
+    if(!rep.ok)throw new Error(j.error?.message||"HTTP "+rep.status);
+    const t=(j.steps||[]).filter(x=>x.type==="model_output").flatMap(x=>x.content||[]).map(x=>x.text||"").join("");
+    out.textContent=t?"⚠️ تقرير آلي، راجعه قبل الاعتماد عليه.\n\n"+t:"لم يصل أي تقرير.";
+  }catch(err){out.textContent="❌ "+(err.message||err)}
+};
 </script></body></html>
