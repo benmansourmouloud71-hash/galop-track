@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V56 SOREC Historique &amp; Comparaison</title>
+<title>V57 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -38,7 +38,11 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <p>البداية (ثانية): <input type="number" id="debut" min="0" step="1" style="width:5em"> <button type="button" id="icidebut">⏱ من هنا</button></p>
 <p>النهاية (ثانية): <input type="number" id="fin" min="0" step="1" style="width:5em"> <button type="button" id="icifin">⏱ إلى هنا</button></p>
 <button type="button" id="couper">✂️ قص وتحليل</button></div>
-<input type="text" id="vtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="vdate"></label> <label>🕒 <input type="time" id="vheure"></label><br><button id="copier">📋 نسخ الأرقام والخيول والفرسان</button><div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
+<input type="text" id="vtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="vdate"></label> <label>🕒 <input type="time" id="vheure"></label><br><button id="copier">📋 نسخ الأرقام والخيول والفرسان</button><fieldset style="margin:10px 0;direction:rtl"><legend>📼 فيديو يوم كامل (بدون Gemini)</legend>
+<input type="file" id="jfile" accept="video/*"><video id="jv" controls playsinline style="width:100%"></video>
+<button id="jdebut">▶ بداية سباق</button> <button id="jfin">⏹ نهاية</button>
+<input type="text" id="jtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="jjour"></label> <label>🕒 <input type="time" id="jheure"></label>
+<button id="jsave">💾 احفظ هذا السباق</button><div id="jmsg"></div></fieldset><div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
 <p>👆 Touchez le nom d’un cheval pour voir son historique.</p><div id="fiche"></div>
@@ -850,6 +854,27 @@ $("effacer").addEventListener("click",()=>mem.ecrire("sorec_partants",""));
 $("gardercle").onclick=()=>{const k=$("cle").value.trim();$("gardercle").textContent=k&&mem.ecrire("sorec_cle",k)?"✅ حُفظ المفتاح":"❌ لم يُحفظ"};
 $("oubliercle").onclick=()=>{mem.ecrire("sorec_cle","");$("cle").value="";$("gardercle").textContent="💾 حفظ المفتاح"};
 
+let jid=null,jdeb=null,jfi=null,jstocke=null;
+const mmss=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+const jdire=t=>$("jmsg").textContent=t;
+const jetat=()=>jdire("البداية: "+(jdeb===null?"—":mmss(jdeb))+" · النهاية: "+(jfi===null?"—":mmss(jfi)));
+$("jfile").onchange=()=>{const f=$("jfile").files[0];if(!f)return;$("jv").src=URL.createObjectURL(f);jid=Date.now();jdeb=jfi=null;jstocke=null;jetat()};
+$("jdebut").onclick=()=>{jdeb=$("jv").currentTime;jfi=null;jetat()};
+$("jfin").onclick=()=>{jfi=$("jv").currentTime;jetat()};
+$("jsave").onclick=async()=>{
+  const f=$("jfile").files[0],l=comparaison?comparaison.lignes:[];
+  if(!f)return jdire("❌ اختر الفيديو أولاً.");
+  if(jdeb===null||jfi===null||jfi<=jdeb)return jdire("❌ حدد البداية ثم النهاية.");
+  if(!l.length)return jdire("❌ الصق المشاركين واضغط Comparer أولاً.");
+  $("jsave").disabled=true;
+  try{
+    if(!jstocke){jdire("⏳ حفظ فيديو اليوم (مرة واحدة)…");await ecrireV("clip|"+jid,f);jstocke=jid;navigator.storage?.persist?.()}
+    await majVideos(v=>[...v,{id:Date.now(),src:jid,debut:jdeb,fin:jfi,date:new Date().toLocaleDateString("fr-FR"),noms:l.map(x=>normKey(x.nom)),titre:$("jtitre").value.trim(),jour:$("jjour").value,heure:$("jheure").value,nums:Object.fromEntries(l.map(x=>[normKey(x.nom),x.num])),liste:l.map(x=>x.num+" - "+x.nom+" - "+(x.jockey||"-")).join("\n"),rapport:""}]);
+    jdire("✅ حُفظ السباق ("+mmss(jdeb)+" - "+mmss(jfi)+") في سجل "+l.length+" خيول.");jdeb=jfi=null;
+  }catch(err){jdire("❌ لم يُحفظ، قد يكون الفيديو أكبر من سعة المتصفح: "+(err?.message||err?.name||""))}
+  $("jsave").disabled=false;
+};
+
 // Vidéos dans la fiche de chaque cheval
 async function lireV(k){const s=await coffre("readonly");return new Promise((ok,ko)=>{const q=s.get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})}
 async function ecrireV(k,v){const s=await coffre("readwrite");return new Promise((ok,ko)=>{v===undefined?s.delete(k):s.put(v,k);s.transaction.oncomplete=ok;s.transaction.onabort=s.transaction.onerror=()=>ko(s.transaction.error)})}
@@ -876,8 +901,8 @@ async function montrerVideos(zone){
     choix.onchange=async()=>{await majVideos(l=>l.map(y=>y.id===x.id?{...y,course:choix.value}:y));const f=zone.parentElement;zone.innerHTML="";f.querySelectorAll("[data-course]").forEach(c=>c.innerHTML="");await montrerVideos(zone)};
     d.append(choix);
     d.querySelector("p").textContent=(x.liste?x.liste+"\n\n":"")+(x.rapport||"بدون تقرير");
-    d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+x.id);if(blob)v.src=URL.createObjectURL(blob)}};
-    d.querySelector("button").onclick=async()=>{if(!confirm("حذف هذا الفيديو من كل الخيول؟"))return;await majVideos(l=>l.filter(y=>y.id!==x.id));await ecrireV("clip|"+x.id);d.remove()};
+    d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+(x.src||x.id));if(blob){if(x.src){v.onloadedmetadata=()=>v.currentTime=x.debut;v.ontimeupdate=()=>{if(!v.paused&&v.currentTime>=x.fin&&v.currentTime<x.fin+1)v.pause()}}v.src=URL.createObjectURL(blob)}}};
+    d.querySelector("button").onclick=async()=>{if(!confirm("حذف هذا الفيديو من كل الخيول؟"))return;await majVideos(l=>l.filter(y=>y.id!==x.id));if(!x.src||!(await lireV("videos")).some(y=>y.src===x.src))await ecrireV("clip|"+(x.src||x.id));d.remove()};
     (place||zone).append(d);
     const v=d.querySelector("video");
     v.addEventListener("loadedmetadata",()=>{if(!isFinite(v.duration)){v.currentTime=1e7;v.addEventListener("timeupdate",()=>v.currentTime=0,{once:true})}});
@@ -890,7 +915,7 @@ async function montrerVideos(zone){
       if(!vus.length)res.textContent+="لم يظهر في شريط المقدمة.";
       vus.forEach(m=>bouton(res,Math.floor(m.t/60)+":"+String(m.t%60).padStart(2,"0")+" · المرتبة "+(m.ordre.indexOf(+num)+1),()=>{v.currentTime=m.t;v.play();v.scrollIntoView({block:"center"})}));
     })});
-    else if(x.liste){bouton(suivi,"🔁 حلّل هذا الفيديو",async()=>{
+    else if(x.liste&&!x.src){bouton(suivi,"🔁 حلّل هذا الفيديو",async()=>{
       const cle=$("cle").value.trim(),f=await lireV("clip|"+x.id);
       if(!cle||!f){res.textContent="❌ "+(cle?"المقطع غير موجود.":"ضع المفتاح أولاً.");return}
       await analyser(f,cle,res,x);
