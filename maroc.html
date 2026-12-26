@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V48 SOREC Historique &amp; Comparaison</title>
+<title>V49 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V48)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V49)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -28,10 +28,16 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
 <div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
 <div class="card"><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
-<p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (لا يُحفظ). 3) اختر مقطعاً أقل من 14 ميغابايت، فيبدأ التحليل. يُرسل الفيديو إلى Google.</small></p>
+<p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (لا يُحفظ). 3) اختر الفيديو، حدّد المقطع، ثم اضغط «قص وتحليل». يُرسل الفيديو إلى Google.</small></p>
 <input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
 <input type="text" id="modele" value="gemini-3.8-flash">
 <label class="btn" for="video">🎥 اختر الفيديو</label><input id="video" type="file" accept="video/*">
+<div id="coupe" dir="rtl" hidden>
+<video id="apercu" controls muted playsinline preload="auto" style="width:100%;max-height:260px;margin-top:8px;background:#000"></video>
+<p><button type="button" data-fin="30">آخر 30 ثانية</button> <button type="button" data-fin="60">آخر 60 ثانية</button> <button type="button" data-fin="120">آخر دقيقتين</button></p>
+<p>البداية (ثانية): <input type="number" id="debut" min="0" step="1" style="width:5em"> <button type="button" id="icidebut">⏱ من هنا</button></p>
+<p>النهاية (ثانية): <input type="number" id="fin" min="0" step="1" style="width:5em"> <button type="button" id="icifin">⏱ إلى هنا</button></p>
+<button type="button" id="couper">✂️ قص وتحليل</button></div>
 <div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
 <div class="card" hidden><h2>Perfs avant course</h2><select id="race" style="width:100%;padding:8px;margin-bottom:8px"></select><div id="pinfo"></div>
 <div id="rank" style="margin:8px 0;line-height:1.7"></div>
@@ -737,10 +743,69 @@ $("tabdist").onclick=e=>{
 };
 $("vitesse").onclick=e=>{const b=e.target.closest("[data-tout]");if(b)b.closest("[data-liste]").querySelectorAll("[data-carte]").forEach(d=>d.open=!!b.dataset.tout)};
 // Analyse vidéo : la page envoie le clip à Gemini et affiche sa réponse
-$("video").onchange=async e=>{
-  const f=e.target.files[0],out=$("analyse"),cle=$("cle").value.trim();e.target.value="";if(!f)return;
-  if(!cle){out.textContent="⚠️ ضع المفتاح أولاً ثم اختر الفيديو.";return}
-  if(f.size>14*1024*1024){out.textContent="⚠️ المقطع "+(f.size/1048576).toFixed(1)+" MB. قصّه إلى أقل من 14 MB.";return}
+let source=null,occupe=false;
+const LIMITE=14*1024*1024;
+function segment(n){const d=$("apercu").duration;$("fin").value=Math.floor(d*10)/10;$("debut").value=Math.floor(Math.max(0,d-n)*10)/10;$("apercu").currentTime=+$("debut").value}
+$("video").onchange=e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||occupe)return;
+  const v=$("apercu");if(v.src)URL.revokeObjectURL(v.src);
+  source=f;$("coupe").hidden=false;$("analyse").textContent="";
+  v.onloadedmetadata=()=>segment(30);
+  v.onerror=()=>{$("analyse").textContent="❌ المتصفح لا يستطيع قراءة هذا الفيديو."};
+  v.src=URL.createObjectURL(f);
+};
+document.querySelectorAll("[data-fin]").forEach(b=>b.onclick=()=>segment(+b.dataset.fin));
+$("icidebut").onclick=()=>{$("debut").value=Math.floor($("apercu").currentTime*10)/10};
+$("icifin").onclick=()=>{$("fin").value=Math.ceil($("apercu").currentTime*10)/10};
+
+// Découpe dans le navigateur : relit le segment et le réenregistre (sans le son)
+async function decouper(v,d,f,dire){
+  const k=Math.min(1,1280/v.videoWidth),c=document.createElement("canvas");
+  c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+  const g=c.getContext("2d");
+  v.pause();
+  if(Math.abs(v.currentTime-d)>0.05)await new Promise(ok=>{v.onseeked=ok;v.currentTime=d});
+  g.drawImage(v,0,0,c.width,c.height);
+  const type=["video/webm;codecs=vp8","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
+  const flux=c.captureStream(25),morceaux=[];
+  const enr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:Math.floor(Math.min(2500000,11*1024*1024*8/(f-d)))});
+  enr.ondataavailable=e=>{if(e.data.size)morceaux.push(e.data)};
+  const arret=new Promise(ok=>enr.onstop=ok);
+  let coupure=false;
+  const cache=()=>{if(document.hidden){coupure=true;v.pause()}};
+  document.addEventListener("visibilitychange",cache);
+  try{
+    v.muted=true;await v.play();enr.start(1000);
+    await new Promise(ok=>{const dessine=()=>{
+      g.drawImage(v,0,0,c.width,c.height);
+      dire("✂️ جارٍ القص… "+Math.min(100,Math.round((v.currentTime-d)/(f-d)*100))+"% (لا تغادر الصفحة)");
+      if(v.currentTime>=f||v.ended||coupure)ok();else requestAnimationFrame(dessine)};dessine()});
+  }finally{
+    v.pause();if(enr.state!=="inactive"){enr.stop();await arret}
+    flux.getTracks().forEach(t=>t.stop());document.removeEventListener("visibilitychange",cache);
+  }
+  if(coupure)throw new Error("توقف القص لأنك غادرت الصفحة. أعد المحاولة.");
+  return new Blob(morceaux,{type:type.split(";")[0]});
+}
+
+$("couper").onclick=async()=>{
+  const out=$("analyse"),cle=$("cle").value.trim(),v=$("apercu");
+  if(occupe||!source)return;
+  if(!cle){out.textContent="⚠️ ضع المفتاح أولاً.";return}
+  const d=+$("debut").value,fin=Math.min(+$("fin").value,v.duration);
+  if(!(d>=0&&fin>d)){out.textContent="⚠️ تأكد من البداية والنهاية.";return}
+  if(fin-d>180){out.textContent="⚠️ اختر مقطعاً لا يتجاوز 3 دقائق.";return}
+  occupe=true;$("couper").disabled=true;
+  try{
+    let f=source;
+    if(!(d<0.5&&fin>v.duration-0.5&&source.size<=LIMITE))f=await decouper(v,d,fin,t=>out.textContent=t);
+    if(!f.size||f.size>LIMITE)throw new Error("تعذر تجهيز مقطع أقل من 14 MB. اختر مدة أقصر.");
+    await analyser(f,cle,out);
+  }catch(err){out.textContent="❌ "+(err.message||err)}
+  finally{occupe=false;$("couper").disabled=false}
+};
+
+async function analyser(f,cle,out){
   out.textContent="⏳ جارٍ الإرسال والتحليل…";
   try{
     const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=ko;r.readAsDataURL(f)});
