@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V55 SOREC Historique &amp; Comparaison</title>
+<title>V56 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -805,11 +805,12 @@ $("couper").onclick=async()=>{
   finally{occupe=false;$("couper").disabled=false}
 };
 
-async function analyser(f,cle,out){
-  const noms=comparaison?comparaison.lignes.map(l=>normKey(l.nom)):[];
-  const id=Date.now(),info={titre:$("vtitre").value.trim(),jour:$("vdate").value,heure:$("vheure").value},partantsListe=(comparaison?comparaison.lignes.map(l=>l.num+" - "+l.nom+" - "+(l.jockey||"-")).join("\n"):"");let memo="";
+async function analyser(f,cle,out,ancien){
+  const noms=ancien?ancien.noms:comparaison?comparaison.lignes.map(l=>normKey(l.nom)):[];
+  const id=ancien?ancien.id:Date.now(),info={titre:$("vtitre").value.trim(),jour:$("vdate").value,heure:$("vheure").value},partantsListe=(comparaison?comparaison.lignes.map(l=>l.num+" - "+l.nom+" - "+(l.jockey||"-")).join("\n"):"");let memo="";
   // le clip est enregistré avant l'envoi : il reste même si Gemini échoue
-  if(noms.length)try{await ecrireV("clip|"+id,f);await majVideos(l=>[...l,{id,date:new Date().toLocaleDateString("fr-FR"),noms,...info,nums:Object.fromEntries((comparaison?comparaison.lignes:[]).map(l=>[normKey(l.nom),l.num])),liste:partantsListe,rapport:""}]);memo="💾 حُفظ المقطع في سجل "+noms.length+" خيول.";navigator.storage?.persist?.()}
+  if(ancien)memo="🔁 إعادة تحليل المقطع المحفوظ.";
+  else if(noms.length)try{await ecrireV("clip|"+id,f);await majVideos(l=>[...l,{id,date:new Date().toLocaleDateString("fr-FR"),noms,...info,nums:Object.fromEntries((comparaison?comparaison.lignes:[]).map(l=>[normKey(l.nom),l.num])),liste:partantsListe,rapport:""}]);memo="💾 حُفظ المقطع في سجل "+noms.length+" خيول.";navigator.storage?.persist?.()}
   catch(err){memo="⚠️ لم يُحفظ المقطع: "+(err.message||err)}
   else memo="⚠️ لم يُحفظ المقطع: اضغط Comparer أولاً.";
   const stop=new AbortController(),debut=Date.now();let phase="تجهيز المقطع";
@@ -817,8 +818,8 @@ async function analyser(f,cle,out){
   montrer();const tic=setInterval(montrer,1000),limite=setTimeout(()=>stop.abort(),240000);
   try{
     const data=await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(",")[1]);r.onerror=ko;r.readAsDataURL(f)});
-    const partants=comparaison?comparaison.lignes.map(l=>l.num+" "+l.nom+" (الفارس: "+(l.jockey||"-")+")").join("، "):"غير معروفين";
-    const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه. في الآخر اكتب سطراً لكل مشارك بهذا الشكل بالضبط: #الرقم: كيف كان سباقه باختصار.";
+    const partants=ancien?ancien.liste.split("\n").join("، "):comparaison?comparaison.lignes.map(l=>l.num+" "+l.nom+" (الفارس: "+(l.jockey||"-")+")").join("، "):"غير معروفين";
+    const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه. في الآخر اكتب سطراً لكل مشارك بهذا الشكل بالضبط: #الرقم: كيف كان سباقه باختصار. ثم اقرأ شريط TÊTE DE COURSE أسفل الصورة: كلما تغير ترتيبه اكتب سطراً بهذا الشكل بالضبط: @M:SS 8,1,4,2,7 (الأرقام من الأول إلى الأخير كما تظهر في الشريط، والتوقيت من بداية هذا المقطع). إن لم يظهر الشريط فلا تكتب هذه السطور.";
     phase="الإرسال وانتظار رد Gemini (4 دقائق كحد أقصى)";montrer();
     const envoyer=model=>fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",signal:stop.signal,headers:{"x-goog-api-key":cle,"Content-Type":"application/json"},
       body:JSON.stringify({model,input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:2}},{type:"text",text:texte}],generation_config:{thinking_level:"low"}})});
@@ -878,6 +879,25 @@ async function montrerVideos(zone){
     d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+x.id);if(blob)v.src=URL.createObjectURL(blob)}};
     d.querySelector("button").onclick=async()=>{if(!confirm("حذف هذا الفيديو من كل الخيول؟"))return;await majVideos(l=>l.filter(y=>y.id!==x.id));await ecrireV("clip|"+x.id);d.remove()};
     (place||zone).append(d);
+    const v=d.querySelector("video");
+    v.addEventListener("loadedmetadata",()=>{if(!isFinite(v.duration)){v.currentTime=1e7;v.addEventListener("timeupdate",()=>v.currentTime=0,{once:true})}});
+    const moments=x.rapport.split("\n").map(l=>l.match(/^[\s*-]*@(\d+):(\d\d)\s+([\d ,،]+)/)).filter(Boolean).map(m=>({t:60*m[1]+ +m[2],ordre:m[3].split(/[ ,،]+/).filter(Boolean).map(Number)}));
+    const suivi=document.createElement("div"),res=document.createElement("div");suivi.dir="rtl";
+    const bouton=(parent,texte,fn)=>{const b=document.createElement("button");b.textContent=texte;b.onclick=fn;parent.append(b)};
+    if(moments.length)(x.liste||"").split("\n").forEach(l=>{const [num,cheval]=l.split(" - ");bouton(suivi,num+" "+cheval,()=>{
+      res.textContent="🐎 "+num+" "+cheval+": ";
+      const vus=moments.filter(m=>m.ordre.includes(+num));
+      if(!vus.length)res.textContent+="لم يظهر في شريط المقدمة.";
+      vus.forEach(m=>bouton(res,Math.floor(m.t/60)+":"+String(m.t%60).padStart(2,"0")+" · المرتبة "+(m.ordre.indexOf(+num)+1),()=>{v.currentTime=m.t;v.play();v.scrollIntoView({block:"center"})}));
+    })});
+    else if(x.liste){bouton(suivi,"🔁 حلّل هذا الفيديو",async()=>{
+      const cle=$("cle").value.trim(),f=await lireV("clip|"+x.id);
+      if(!cle||!f){res.textContent="❌ "+(cle?"المقطع غير موجود.":"ضع المفتاح أولاً.");return}
+      await analyser(f,cle,res,x);
+      const nouveau=(await lireV("videos")).find(y=>y.id===x.id);
+      if(nouveau?.rapport&&nouveau.rapport!==x.rapport){const z=zone.parentElement;zone.innerHTML="";z.querySelectorAll("[data-course]").forEach(c=>c.innerHTML="");await montrerVideos(zone)}
+    })}
+    suivi.append(res);v.after(suivi);
     const n=x.nums?.[nom],ligne=n&&x.rapport.split("\n").find(l=>new RegExp("^[\\s*-]*#\\s*"+n+"(?!\\d)").test(l));
     if(ligne){const r=document.createElement("div");r.dir="rtl";r.textContent="🐎 "+ligne.replace(/\*/g,"");d.before(r)}
   }
