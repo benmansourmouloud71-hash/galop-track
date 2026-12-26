@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V46 SOREC Historique &amp; Comparaison</title>
+<title>V47 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V46)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V47)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -306,6 +306,24 @@ function tableauDistances(c){
     "<small>Touchez un titre : plus rapide → plus lent. 🟨 1er 🟩 2e 🟦 3e de la colonne.</small><div style='overflow:auto;max-height:70vh'><table><tr><th style='"+fixe+";top:0;z-index:2'>Cheval</th>"+tete("moy","Moy.")+cols.map(k=>{const[d,h]=k.split(" ");return tete(k,d+" m<br>"+nom(h))}).join("")+"</tr>"+
     t.map((x,i)=>"<tr><td style='"+fixe+"'>"+(i+1)+". <b>n°"+nom(x.l.num)+"</b> "+nom(x.l.nom)+"</td>"+cell(x.moy,"moy")+cols.map(k=>cell(x.v[k]?.m,k,x.v[k]?.n)).join("")+"</tr>").join("")+"</table></div>":"");
 }
+// Jockeys : gain moyen (dotation ÷ place) lu dans les historiques
+function listeJockeys(c){
+  const nom=v=>String(v).replace(/[&<>]/g," "),dots={};
+  for(const f of Object.values(fiches))if(parseInt(f.dot))for(const n of Object.keys(f.rows))dots[n+"|"+dc(f.date)+"|"+f.lieu]=parseInt(f.dot);
+  const global={},parCheval={};
+  for(const[n,h]of Object.entries(db))for(const r of h.races||[]){
+    const j=abr(r.jokey),k=normKey(j),pl=parseInt(r.post_part),dot=dots[n+"|"+court(r.date_iso,r.date)+"|"+r.hipp];
+    if(!k||!pl||!dot)continue;
+    for(const t of[global,parCheval[n]??={}]){const x=t[k]??={nom:j,s:0,n:0};x.s+=dot/pl;x.n++}
+  }
+  const moy=x=>x.s/x.n,ls=c.lignes.filter(l=>!l.absent).map(l=>({l,j:global[normKey(abr(l.jockey))],anciens:Object.entries(parCheval[normKey(l.nom)]||{}).sort((a,b)=>moy(b[1])-moy(a[1]))}));
+  const max=Math.max(1,...ls.filter(x=>x.j).map(x=>moy(x.j))),pj=x=>x.j?Math.round(100*moy(x.j)/max)+"%":"?%";
+  ls.sort((a,b)=>(b.j?moy(b.j):-1)-(a.j?moy(a.j):-1));
+  const titre=(x,i)=>(["🥇","🥈","🥉"][i]||(i+1)+".")+" <b>n°"+nom(x.l.num)+"</b> "+nom(x.l.nom)+" · 🐎 "+(gains[x.l.num]?gains[x.l.num].pct+"%":"?%")+" / 🏇 <b>"+pj(x)+"</b> "+nom(abr(x.l.jockey));
+  return"<details data-liste style='border:2px solid #fb923c;border-radius:12px;padding:8px;margin:12px 0;max-width:calc(100vw - 56px)'><summary style='font-weight:700;line-height:1.7'>🏇 Gain moyen des jockeys <small>(toucher : afficher / masquer)</small><br>"+ls.slice(0,3).map(titre).join("<br>")+"</summary><p><button data-tout='1'>👁 Tout afficher</button><button class='sec' data-tout=''>🙈 Tout masquer</button></p><small>🐎 gain moyen du cheval · 🏇 gain moyen du jockey du jour (100 % = le meilleur) · 🔻 jockey le plus faible dans l’historique du cheval</small>"+
+    ls.map((x,i)=>"<details data-carte style='border:1px solid #475569;border-radius:10px;margin:10px 0;padding:6px 10px;line-height:1.7'><summary>"+titre(x,i)+"</summary>Jockey du jour : "+(x.j?"<b>"+Math.round(moy(x.j))+"</b> en moyenne ("+x.j.n+" c.)":"aucune course avec dotation")+"<br><u>Avec ce cheval :</u><br>"+
+      (x.anciens.length?x.anciens.map(([k,v],n)=>(n===x.anciens.length-1&&n>0?"🔻 ":"▫️ ")+nom(v.nom)+" · "+Math.round(moy(v))+" ("+v.n+" c.)"+(k===normKey(abr(x.l.jockey))?" ✅ aujourd’hui":"")).join("<br>"):"Aucun jockey connu")+"</details>").join("")+"</details>";
+}
 // le farès collé dans la liste est celui d'aujourd'hui
 function colle(l){const m=String(l).match(/\s([A-ZÀ-Ü]\.[A-ZÀ-Ü'’\- ]+?)(?=\s{2,}|\t|\s+[A-ZÀ-Ü]\.|\s*$)/i);return m?{jockey:m[1].trim().toUpperCase()}:{}}
 function comparer(texte,base={},jourj=0){
@@ -553,7 +571,7 @@ const aujourdhui=new Date();$("jourj").value=new Date(aujourdhui-aujourdhui.getT
 $("compare").onclick=()=>{
   const d=$("jourj").value;
   comparaison=comparer($("names").value,db,d?new Date(d+"T00:00:00").getTime():0);const{r}=comparaison;
-  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("tabdist").innerHTML=tableauDistances(comparaison);$("vitesse").innerHTML=classement(comparaison,"vrai")+classement(comparaison,"ecart")+classement(comparaison,"gain")+classement(comparaison,"kmh");$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
+  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("tabdist").innerHTML=tableauDistances(comparaison);$("vitesse").innerHTML=classement(comparaison,"vrai")+classement(comparaison,"ecart")+classement(comparaison,"gain")+classement(comparaison,"kmh")+listeJockeys(comparaison);$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
 };
 $("jourj").onchange=()=>{if(comparaison)$("compare").onclick()};
 tableau();
