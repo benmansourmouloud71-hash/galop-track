@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V42 SOREC Historique &amp; Comparaison</title>
+<title>V43 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V42)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V43)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -225,7 +225,12 @@ function couleurTaux(t){
   return"<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 5px;font-weight:700'>"+(isNaN(n)?"?":n)+"%</span>";
 }
 // écart entre le mieux classé des partants du jour et le vainqueur
-let etoiles={};
+// gain moyen = moyenne de (dotation ÷ place) ; 100 % = le meilleur des partants du jour
+let gains={};
+function badgeGain(n){
+  const g=gains[n],f=!g?"":g.rang===0?"#bbf7d0":g.rang===1?"#bae6fd":"";
+  return"<span style='border:1px solid #64748b;border-radius:4px;padding:0 4px;"+(f?"background:"+f+";color:#000;font-weight:700":"")+"'>"+(g?g.pct+"%":"?%")+"</span>";
+}
 function ecartVainqueur(g){
   const[f,e]=g===null?["#475569","#fff"]:g<=2?["#16a34a","#fff"]:g<=6?["#bbf7d0","#000"]:g<=12?["#fca5a5","#000"]:["#7f1d1d","#fff"];
   return"<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 4px'>("+(g===null?"⚠️":rond(g)+"L"+(g?"":"🏆"))+")</span>";
@@ -244,20 +249,20 @@ function rencontre(chevaux,x,moi){
     if(g!==null&&g>0){const[f,e]=g>=10?["#7f1d1d","#fff"]:g>=3?["#ef4444","#fff"]:["#fecaca","#000"];num="<span style='background:"+f+";color:"+e+";border-radius:4px;padding:0 6px;font-weight:700'>"+num+"</span>"}
     if(!i)num="<span style='background:#facc15;color:#000;border-radius:4px;padding:0 6px;font-weight:700'>"+num+"</span>";
     if(!i)ecartEntre=ecartVainqueur(cumul(base,base.place))+" ";
-    return ecartEntre+num+(etoiles[o.num]?"<small>"+"⭐".repeat(etoiles[o.num])+"</small>":"")}).join("")+" / "+(base.partants||"?")+(v=>v?" <small>· 🏁 vainqueur <b>"+v.kmh.toFixed(1)+" km/h</b></small>":"")(chrono(base.temps,base.dist,"",1));
+    return " "+badgeGain(o.num)+" "+ecartEntre+num}).join("")+" / "+(base.partants||"?");
 }
 function classementKmh(c){
   const t=c.lignes.filter(l=>l.kmh).sort((a,b)=>b.kmh-a.kmh),sans=c.lignes.filter(l=>!l.kmh);
   const nom=v=>String(v).replace(/[&<>]/g," ");
-  // étoiles : tiers de la vitesse moyenne parmi les partants du jour
-  etoiles=Object.fromEntries(t.map((l,i)=>[l.num,3-Math.floor(i*3/t.length)]));
+  const avec=c.lignes.filter(l=>l.prix),valeurs=[...new Set(avec.map(l=>Math.round(100*l.prix/Math.max(...avec.map(x=>x.prix)))))].sort((a,b)=>b-a);
+  gains=Object.fromEntries(avec.map(l=>{const pct=Math.round(100*l.prix/Math.max(...avec.map(x=>x.prix)));return[l.num,{pct,rang:valeurs.indexOf(pct),moy:Math.round(l.prix)}]}));
   const marque=m=>"<b style='font-size:15px;color:"+(m==="✓"?"#22c55e":m==="X"?"#f87171":"#cbd5e1")+"'>"+m+"</b>";
   const td="padding:5px 3px;white-space:normal;vertical-align:middle;text-align:center";
-  return"<h2>🏁 Classement km/h</h2><small>🥇 temps officiel · ≈ calculé avec l’écart (1 longueur = 2,4 m)<br>⚔️ (…L) avant le n° jaune = son écart avec le vainqueur · ⭐⭐⭐ = parmi les plus rapides en moyenne<br>✓ même jockey qu’aujourd’hui · X autre jockey · % victoires du jockey</small>"+t.map((l,i)=>{
+  return"<h2>🏁 Classement km/h</h2><small>🥇 temps officiel · ≈ calculé avec l’écart (1 longueur = 2,4 m)<br>⚔️ (…L) avant le n° jaune = son écart avec le vainqueur · % = gain moyen (dotation ÷ place), 100 % = le meilleur du jour<br>✓ même jockey qu’aujourd’hui · X autre jockey · % victoires du jockey</small>"+t.map((l,i)=>{
     const der=(l.dj||"?")[0];
     return"<div style='border:1px solid #475569;border-radius:10px;overflow:hidden;margin:12px 0;max-width:calc(100vw - 56px)'>"+
     "<div style='background:#0b3a55;padding:8px 10px;display:flex;justify-content:space-between;gap:8px'><b>"+(["🥇","🥈","🥉"][i]||i+1+".")+" n°"+nom(l.num)+" "+nom(l.nom)+"</b><b style='color:#38bdf8;white-space:nowrap'>"+l.kmh.toFixed(1)+" km/h</b></div>"+
-    "<div style='padding:6px 10px;background:#16253b'>🏇 "+nom(abr(l.jockey))+" "+couleurTaux(l.taux==null?"?":Math.round(l.taux))+" "+marque(der==="-"?"?":der)+" <small>(dernière course)</small></div>"+
+    "<div style='padding:6px 10px;background:#16253b'>🏇 "+nom(abr(l.jockey))+" "+couleurTaux(l.taux==null?"?":Math.round(l.taux))+" "+marque(der==="-"?"?":der)+" <small>(dernière course)</small><br>💰 Gain moyen : <b>"+(gains[l.num]?gains[l.num].moy:"?")+"</b> "+badgeGain(l.num)+"</div>"+
     "<table style='width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:12px;overflow-wrap:anywhere'><tr style='color:#38bdf8;background:#0f172a'><th style='"+td+"'>Course</th><th style='"+td+"'>Dist. · Temps</th><th style='"+td+"'>km/h</th><th style='"+td+"'>Jockey</th></tr>"+
     l.chronos.map((x,k)=>{const fond="background:"+(k%2?"#1b2a41":"#1e293b");
       return"<tr style='"+fond+";border-top:1px solid #475569'><td style='"+td+"'>"+dc(x.date)+"<br><b>"+hip(x.lieu)+"</b></td><td style='"+td+"'>"+x.dist+" m<br>"+(x.reel?"🥇":"≈")+" "+ecrire(x.sec)+"</td><td style='"+td+"'><b>"+x.kmh.toFixed(1)+"</b></td><td style='"+td+"'>"+marque(x.meme)+" "+(x.jk==="-"?"-":nom(x.jk))+"<br>"+couleurTaux(x.pct)+"</td></tr>"+
