@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V50 SOREC Historique &amp; Comparaison</title>
+<title>V51 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -760,7 +760,7 @@ $("icifin").onclick=()=>{$("fin").value=Math.ceil($("apercu").currentTime*10)/10
 
 // Découpe dans le navigateur : relit le segment et le réenregistre (sans le son)
 async function decouper(v,d,f,dire){
-  const k=Math.min(1,1280/v.videoWidth),c=document.createElement("canvas");
+  const k=Math.min(1,854/v.videoWidth),c=document.createElement("canvas");
   c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
   const g=c.getContext("2d");
   v.pause();
@@ -768,7 +768,7 @@ async function decouper(v,d,f,dire){
   g.drawImage(v,0,0,c.width,c.height);
   const type=["video/webm;codecs=vp8","video/webm","video/mp4"].find(t=>MediaRecorder.isTypeSupported(t));
   const flux=c.captureStream(25),morceaux=[];
-  const enr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:Math.floor(Math.min(2500000,11*1024*1024*8/(f-d)))});
+  const enr=new MediaRecorder(flux,{mimeType:type,videoBitsPerSecond:Math.floor(Math.min(900000,11*1024*1024*8/(f-d)))});
   enr.ondataavailable=e=>{if(e.data.size)morceaux.push(e.data)};
   const arret=new Promise(ok=>enr.onstop=ok);
   let coupure=false;
@@ -821,7 +821,7 @@ async function analyser(f,cle,out){
     const texte="هذا فيديو سباق خيل. المشاركون (الرقم ثم الاسم): "+partants+". اكتب بالعربية لكل حصان تتعرف عليه بوضوح: موقعه عند الانطلاق والمنعطف والوصول، وهل عُرقل أو انحرف أو أنهى بقوة، مع التوقيت MM:SS. اكتب «غير واضح» بدل التخمين، ولا تنسب ملاحظة إلى رقم لا تراه.";
     phase="الإرسال وانتظار رد Gemini (4 دقائق كحد أقصى)";montrer();
     const rep=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{method:"POST",signal:stop.signal,headers:{"x-goog-api-key":cle,"Content-Type":"application/json"},
-      body:JSON.stringify({model:$("modele").value.trim(),input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:2}},{type:"text",text:texte}]})});
+      body:JSON.stringify({model:$("modele").value.trim(),input:[{type:"video",data,mime_type:f.type==="video/quicktime"?"video/mov":f.type||"video/mp4",processing:{type:"static",fps:2}},{type:"text",text:texte}],generation_config:{thinking_level:"low"}})});
     const j=await rep.json();
     if(!rep.ok)throw new Error(j.error?.message||"HTTP "+rep.status);
     const t=(j.steps||[]).filter(x=>x.type==="model_output").flatMap(x=>x.content||[]).map(x=>x.text||"").join("");
