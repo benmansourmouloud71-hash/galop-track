@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V43 SOREC Historique &amp; Comparaison</title>
+<title>V44 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -15,7 +15,7 @@ textarea{min-height:110px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
 </style></head><body>
-<div class="card"><h1>SOREC Historique &amp; Comparaison (V43)</h1>
+<div class="card"><h1>SOREC Historique &amp; Comparaison (V44)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
 <label class="btn" for="ot">Importer pages OneTurf</label><input id="ot" type="file" multiple>
 <label class="btn sec" for="json">Importer JSON</label><input id="json" type="file" accept=".json">
@@ -251,23 +251,26 @@ function rencontre(chevaux,x,moi){
     if(!i)ecartEntre=ecartVainqueur(cumul(base,base.place))+" ";
     return " "+badgeGain(o.num)+" "+ecartEntre+num}).join("")+" / "+(base.partants||"?");
 }
-function classementKmh(c){
-  const t=c.lignes.filter(l=>l.kmh).sort((a,b)=>b.kmh-a.kmh),sans=c.lignes.filter(l=>!l.kmh);
+function classement(c,mode){
+  const parKmh=c.lignes.filter(l=>l.kmh).sort((a,b)=>b.kmh-a.kmh),parGain=c.lignes.filter(l=>l.prix).sort((a,b)=>b.prix-a.prix);
+  const gain=mode==="gain",t=gain?parGain:parKmh,sans=c.lignes.filter(l=>!t.includes(l));
+  const med=i=>["🥇","🥈","🥉"][i]||(i+1)+".",rang=(liste,l)=>liste.includes(l)?"#"+(liste.indexOf(l)+1):"—";
   const nom=v=>String(v).replace(/[&<>]/g," ");
   const avec=c.lignes.filter(l=>l.prix),valeurs=[...new Set(avec.map(l=>Math.round(100*l.prix/Math.max(...avec.map(x=>x.prix)))))].sort((a,b)=>b-a);
   gains=Object.fromEntries(avec.map(l=>{const pct=Math.round(100*l.prix/Math.max(...avec.map(x=>x.prix)));return[l.num,{pct,rang:valeurs.indexOf(pct),moy:Math.round(l.prix)}]}));
   const marque=m=>"<b style='font-size:15px;color:"+(m==="✓"?"#22c55e":m==="X"?"#f87171":"#cbd5e1")+"'>"+m+"</b>";
   const td="padding:5px 3px;white-space:normal;vertical-align:middle;text-align:center";
-  return"<h2>🏁 Classement km/h</h2><small>🥇 temps officiel · ≈ calculé avec l’écart (1 longueur = 2,4 m)<br>⚔️ (…L) avant le n° jaune = son écart avec le vainqueur · % = gain moyen (dotation ÷ place), 100 % = le meilleur du jour<br>✓ même jockey qu’aujourd’hui · X autre jockey · % victoires du jockey</small>"+t.map((l,i)=>{
+  const top=t.slice(0,3).map((l,i)=>med(i)+" n°"+nom(l.num)+" "+nom(l.nom)).join("<br>");
+  return"<details data-liste style='border:2px solid "+(gain?"#facc15":"#38bdf8")+";border-radius:12px;padding:8px;margin:12px 0;max-width:calc(100vw - 56px)'><summary style='font-weight:700;line-height:1.7'>"+(gain?"💰 Classement gain moyen":"🏁 Classement km/h")+" <small>(toucher : afficher / masquer)</small><br>"+(top||"Aucune donnée")+"</summary><p><button data-tout='1'>👁 Tout afficher</button><button class='sec' data-tout=''>🙈 Tout masquer</button></p><small>🥇 temps officiel · ≈ calculé avec l’écart (1 longueur = 2,4 m)<br>⚔️ (…L) avant le n° jaune = son écart avec le vainqueur · % = gain moyen (dotation ÷ place), 100 % = le meilleur du jour<br>✓ même jockey qu’aujourd’hui · X autre jockey · % victoires du jockey</small>"+t.map((l,i)=>{
     const der=(l.dj||"?")[0];
-    return"<div style='border:1px solid #475569;border-radius:10px;overflow:hidden;margin:12px 0;max-width:calc(100vw - 56px)'>"+
-    "<div style='background:#0b3a55;padding:8px 10px;display:flex;justify-content:space-between;gap:8px'><b>"+(["🥇","🥈","🥉"][i]||i+1+".")+" n°"+nom(l.num)+" "+nom(l.nom)+"</b><b style='color:#38bdf8;white-space:nowrap'>"+l.kmh.toFixed(1)+" km/h</b></div>"+
-    "<div style='padding:6px 10px;background:#16253b'>🏇 "+nom(abr(l.jockey))+" "+couleurTaux(l.taux==null?"?":Math.round(l.taux))+" "+marque(der==="-"?"?":der)+" <small>(dernière course)</small><br>💰 Gain moyen : <b>"+(gains[l.num]?gains[l.num].moy:"?")+"</b> "+badgeGain(l.num)+"</div>"+
+    return"<details data-carte style='border:1px solid #475569;border-radius:10px;overflow:hidden;margin:10px 0'>"+
+    "<summary style='background:#0b3a55;padding:8px 10px;line-height:1.7'><b>"+med(i)+" n°"+nom(l.num)+" "+nom(l.nom)+"</b><br><small>💰 <b>"+rang(parGain,l)+"</b> "+(l.prix?Math.round(l.prix)+" ("+(gains[l.num]?.pct??"?")+"%)":"")+" · 🏁 <b>"+rang(parKmh,l)+"</b> "+(l.kmh?l.kmh.toFixed(1)+" km/h":"")+"</small></summary>"+
+    "<div style='padding:6px 10px;background:#16253b'>🏇 "+nom(abr(l.jockey))+" "+couleurTaux(l.taux==null?"?":Math.round(l.taux))+" "+marque(der==="-"?"?":der)+" <small>(dernière course)</small></div>"+
     "<table style='width:100%;min-width:0;table-layout:fixed;border-collapse:collapse;font-size:12px;overflow-wrap:anywhere'><tr style='color:#38bdf8;background:#0f172a'><th style='"+td+"'>Course</th><th style='"+td+"'>Dist. · Temps</th><th style='"+td+"'>km/h</th><th style='"+td+"'>Jockey</th></tr>"+
     l.chronos.map((x,k)=>{const fond="background:"+(k%2?"#1b2a41":"#1e293b");
       return"<tr style='"+fond+";border-top:1px solid #475569'><td style='"+td+"'>"+dc(x.date)+"<br><b>"+hip(x.lieu)+"</b></td><td style='"+td+"'>"+x.dist+" m<br>"+(x.reel?"🥇":"≈")+" "+ecrire(x.sec)+"</td><td style='"+td+"'><b>"+x.kmh.toFixed(1)+"</b></td><td style='"+td+"'>"+marque(x.meme)+" "+(x.jk==="-"?"-":nom(x.jk))+"<br>"+couleurTaux(x.pct)+"</td></tr>"+
-      "<tr style='"+fond+"'><td colspan='4' style='"+td+";text-align:left;padding:2px 8px 7px'>⚔️ "+rencontre(c.r.horses,x,l.num)+"</td></tr>"}).join("")+"</table></div>"}).join("")+
-    (sans.length?"<p><small>Sans temps : "+sans.map(l=>"n°"+nom(l.num)+" "+nom(l.nom)).join(", ")+"</small></p>":"");
+      "<tr style='"+fond+"'><td colspan='4' style='"+td+";text-align:left;padding:2px 8px 7px'>⚔️ "+rencontre(c.r.horses,x,l.num)+"</td></tr>"}).join("")+(l.chronos.length?"":"<tr><td colspan='4' style='"+td+"'>Aucun temps disponible</td></tr>")+"</table></details>"}).join("")+
+    (sans.length?"<p><small>"+(gain?"Sans gain : ":"Sans temps : ")+sans.map(l=>"n°"+nom(l.num)+" "+nom(l.nom)).join(", ")+"</small></p>":"")+"</details>";
 }
 // Tableau km/h par distance et hippodrome
 const vue={ouvert:true,dist:new Set(),lieu:new Set(),tri:"moy",sens:1};
@@ -537,7 +540,7 @@ const aujourdhui=new Date();$("jourj").value=new Date(aujourdhui-aujourdhui.getT
 $("compare").onclick=()=>{
   const d=$("jourj").value;
   comparaison=comparer($("names").value,db,d?new Date(d+"T00:00:00").getTime():0);const{r}=comparaison;
-  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("tabdist").innerHTML=tableauDistances(comparaison);$("vitesse").innerHTML=classementKmh(comparaison);$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
+  tableau();$("cmpfiche").innerHTML="";$("podium").textContent=comparaison.podium.length?"🏆 Score : "+comparaison.podium.slice(0,3).map(l=>l.num+" "+l.nom).join("  ·  "):"";$("tabdist").innerHTML=tableauDistances(comparaison);$("vitesse").innerHTML=classement(comparaison,"gain")+classement(comparaison,"kmh");$("cmpcom").innerHTML=r.horses.length>1?communes(r.horses,{x:r}):"";
 };
 $("jourj").onchange=()=>{if(comparaison)$("compare").onclick()};
 tableau();
@@ -695,4 +698,5 @@ $("tabdist").onclick=e=>{
   else{const s=d.dist?vue.dist:vue.lieu,v=d.dist||d.lieu;s.delete(v)||s.add(v)}
   $("tabdist").innerHTML=tableauDistances(comparaison);
 };
+$("vitesse").onclick=e=>{const b=e.target.closest("[data-tout]");if(b)b.closest("[data-liste]").querySelectorAll("[data-carte]").forEach(d=>d.open=!!b.dataset.tout)};
 </script></body></html>
