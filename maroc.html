@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V58 SOREC Historique &amp; Comparaison</title>
+<title>V59 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -39,7 +39,7 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <p>النهاية (ثانية): <input type="number" id="fin" min="0" step="1" style="width:5em"> <button type="button" id="icifin">⏱ إلى هنا</button></p>
 <button type="button" id="couper">✂️ قص وتحليل</button></div>
 <input type="text" id="vtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="vdate"></label> <label>🕒 <input type="time" id="vheure"></label><br><button id="copier">📋 نسخ الأرقام والخيول والفرسان</button><fieldset style="margin:10px 0;direction:rtl"><legend>📼 فيديو يوم كامل (بدون Gemini)</legend>
-<input type="file" id="jfile" accept="video/*"><video id="jv" controls playsinline style="width:100%"></video>
+<label class="btn" for="jfile">📂 اختر فيديو اليوم</label><input type="file" id="jfile" accept="video/*" style="display:none"><video id="jv" controls playsinline style="width:100%"></video>
 <button id="jdebut">▶ بداية سباق</button> <button id="jfin">⏹ نهاية</button>
 <input type="text" id="jtitre" placeholder="عنوان السباق"><label>📅 <input type="date" id="jjour"></label> <label>🕒 <input type="time" id="jheure"></label>
 <button id="jsave">💾 احفظ هذا السباق</button><div id="jmsg"></div></fieldset><div id="analyse" dir="rtl" style="white-space:pre-wrap;line-height:1.8"></div></div>
