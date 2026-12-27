@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V67 SOREC Historique &amp; Comparaison</title>
+<title>V69 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -995,21 +995,26 @@ async function enregistrer(){
 }
 
 function classerEntraineurs(partants){
-  const st={},dots={};
+  const st={},dots={},actuel={};
   for(const f of Object.values(fiches))if(parseInt(f.dot))for(const n of Object.keys(f.rows))dots[n+"|"+dc(f.date)+"|"+f.lieu]=parseInt(f.dot);
+  for(const c of Object.values(perfs))for(const h of c.horses){
+    if(h.entrain)actuel[normKey(h.name)]=h.entrain;
+    for(const p of h.past)if(parseInt(p.dot))for(const n of [h.name,...Object.keys(p.rows||{})])dots[normKey(n)+"|"+dc(p.date)+"|"+p.lieu]??=parseInt(p.dot);
+  }
   for(const [n,h] of Object.entries(db))for(const r of h.races||[]){
-    const nom=String(r.entrain||"").trim(),k=normKey(nom),p=parseInt(r.post_part),dot=dots[n+"|"+court(r.date_iso,r.date)+"|"+r.hipp];
-    if(!k||nom==="-"||!p||!dot)continue;
-    const x=st[k]??={nom,n:0,v:0,s:0};x.n++;x.s+=dot/p;if(p===1)x.v++;
+    let nom=String(r.entrain||"").trim();if(!nom||nom==="-")nom=String(actuel[n]||"").trim();
+    const k=normKey(nom),p=parseInt(r.post_part);if(!k||nom==="-"||!p)continue;
+    const dot=dots[n+"|"+court(r.date_iso,r.date)+"|"+r.hipp];
+    const x=st[k]??={nom,n:0,v:0,s:0,d:0};x.n++;if(p===1)x.v++;if(dot){x.s+=dot/p;x.d++}
   }
   if(partants)return st;
-  const min=+$("minentr").value||1,l=Object.values(st).filter(x=>x.n>=min).sort((a,b)=>b.s/b.n-a.s/a.n||b.n-a.n),zone=$("lentr"),top=l.length?l[0].s/l[0].n:1;
+  const min=+$("minentr").value||1,l=Object.values(st).filter(x=>x.n>=min&&x.d).sort((a,b)=>b.s/b.d-a.s/a.d||b.n-a.n),zone=$("lentr"),top=l.length?l[0].s/l[0].d:1;
   zone.innerHTML="";
   if(!l.length){zone.textContent="لا توجد بيانات مدربين كافية.";return}
   const t=document.createElement("table");t.dir="rtl";t.style.width="100%";
   const ligne=(cases,balise)=>{const tr=t.insertRow();cases.forEach(c=>{const td=document.createElement(balise);td.textContent=c;td.style.padding="4px";tr.append(td)})};
   ligne(["#","المدرب","متوسط الربح","%","فوز %","سباقات"],"th");
-  l.forEach((x,i)=>ligne([i+1,x.nom,Math.round(x.s/x.n),Math.round(100*x.s/x.n/top)+"%",Math.round(100*x.v/x.n)+"%",x.n],"td"));
+  l.forEach((x,i)=>ligne([i+1,x.nom,Math.round(x.s/x.d),Math.round(100*x.s/x.d/top)+"%",Math.round(100*x.v/x.n)+"%",x.n],"td"));
   zone.append(t);
 }
 $("bentr").onclick=()=>{if($("lentr").innerHTML||$("lentr").textContent)$("lentr").textContent="";else classerEntraineurs()};
@@ -1019,11 +1024,27 @@ function entraineursDuJour(){
   if(!comparaison&&$("names").value.trim())$("compare").click();
   if(!comparaison){zone.textContent="الصق المشاركين ثم اضغط Comparer.";return}
   const st=classerEntraineurs(true);
-  const l=comparaison.lignes.map(x=>({x,e:st[normKey(String(x.entrain||""))]})).sort((a,b)=>(b.e?b.e.s/b.e.n:-1)-(a.e?a.e.s/a.e.n:-1));
-  const top=l[0]?.e?l[0].e.s/l[0].e.n:1,t=document.createElement("table");t.dir="rtl";t.style.width="100%";
-  const ligne=(cases,balise)=>{const tr=t.insertRow();cases.forEach(c=>{const td=document.createElement(balise);td.textContent=c;td.style.padding="4px";tr.append(td)})};
-  ligne(["#","رقم · الحصان","المدرب","متوسط الربح","%","فوز %","سباقات"],"th");
-  l.forEach(({x,e},i)=>ligne([e?i+1:"—",x.num+" · "+x.nom,x.entrain&&x.entrain!=="-"?x.entrain:"غير معروف",...(e?[Math.round(e.s/e.n),Math.round(100*e.s/e.n/top)+"%",Math.round(100*e.v/e.n)+"%",e.n+(e.n<10?" ⚠️":"")]:["—","—","—",0])],"td"));
+  const blocs={};let num=null;
+  for(const ligne of $("names").value.split("\n")){const m=ligne.match(/^\s*(\d{1,2})[\s.\-)]/);if(m){num=+m[1];blocs[num]=ligne}else if(num!==null)blocs[num]+="  "+ligne}
+  const connus=Object.keys(st).sort((a,b)=>b.length-a.length);
+  const trouver=x=>{
+    const bloc=blocs[+x.num]||"",net=" "+normKey(bloc)+" ";
+    const m=bloc.match(/^.*\s([A-ZÀ-Ü]{1,2}\.\s?[A-ZÀ-Ü'’\-]*\.?)\s+(.+?)\s*$/i);
+    const court_=m?m[1]:"",complet=m?m[2].split(/\t|\s{2,}/).pop().trim():"";
+    const nom=complet||(x.entrain&&x.entrain!=="-"?x.entrain:"");
+    // nom complet, puis abrégé, puis nom tronqué dans les PDF
+    const essais=[nom,court_].map(normKey).filter(Boolean);
+    const k=essais.find(c=>st[c])||connus.find(c=>c.length>7&&essais.some(e=>e.startsWith(c)||c.startsWith(e+" ")));
+    return{x,nom:nom||st[k]?.nom||"",e:st[k]};
+  };
+  const score=o=>o.e&&o.e.d?o.e.s/o.e.d:-1;
+  const l=comparaison.lignes.map(trouver).sort((a,b)=>score(b)-score(a));
+  const top=Math.max(1,score(l[0]||{})),t=document.createElement("table");t.dir="rtl";t.style.cssText="width:100%;font-size:13px";
+  const ligne=(cases,balise)=>{const tr=t.insertRow();cases.forEach(c=>{const td=document.createElement(balise);td.textContent=c;td.style.padding="3px";tr.append(td)})};
+  ligne(["#","الحصان / المدرب","الربح","%","فوز","سباقات"],"th");
+  l.forEach((o,i)=>{const e=o.e,m=score(o);
+    ligne([m<0?"—":i+1,o.x.num+" "+o.x.nom+"\n"+(o.nom||"المدرب غير مقروء"),m<0?"—":Math.round(m),m<0?"—":Math.round(100*m/top)+"%",e?Math.round(100*e.v/e.n)+"%":"—",e?e.n+(e.n<10?" ⚠️":""):0],"td");
+    t.rows[t.rows.length-1].cells[1].style.whiteSpace="pre-line"});
   zone.innerHTML="";zone.append(t);
 }
 $("bjour").onclick=entraineursDuJour;
