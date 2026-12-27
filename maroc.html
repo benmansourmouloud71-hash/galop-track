@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V72 SOREC Historique &amp; Comparaison</title>
+<title>V73 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -1076,6 +1076,26 @@ function entraineursDuJour(){
   lig(["N°","Entr.","Jockey","km/h","H2H","H2H\n3 mois"],"th");
   l.forEach(o=>{const x=partants.find(p=>p.num==o.x.num);if(!x)return;const m=score(o),j=jm(x),r=vit.indexOf(x);
     lig([x.num,m<0?"—":Math.round(100*m/top)+"%",j?Math.round(100*j/jtop)+"%":"—",r<0?"—":"#"+(r+1)+"\n"+x.kmh.toFixed(1),String(x.h2h||"—").replace(/^\S+ /,""),h2h3(x)],"td")});
+  const entetes=[...t2.rows[0].cells];let tri=-1,sens=1;
+  const valeur=(texte,i)=>{
+    if(texte==="—")return null;
+    if(i===0)return +texte;
+    if(i===3)return +texte.split("\n")[1];
+    if(i>3){const m=texte.match(/(\d+)V-(\d+)D/);return m?m[1]-m[2]+(+m[1])/1000:null}
+    return parseFloat(texte);
+  };
+  entetes.forEach((th,i)=>{
+    const nom=th.textContent,b=document.createElement("button");th.textContent="";b.textContent=nom+" ↕";
+    b.style.cssText="padding:6px 3px;font-size:11px;white-space:pre-line;width:100%;margin:0";th.append(b);
+    b.onclick=()=>{
+      sens=tri===i?-sens:i===0?1:-1;tri=i;
+      const lignes=[...t2.rows].slice(1).sort((a,c)=>{
+        const x=valeur(a.cells[i].textContent,i),y=valeur(c.cells[i].textContent,i);
+        return x===null?1:y===null?-1:(x-y)*sens});
+      lignes.forEach(r=>r.parentNode.append(r));
+      entetes.forEach((h,k)=>{const bt=h.firstChild;bt.textContent=bt.textContent.replace(/[↕▲▼]$/,k===i?(sens>0?"▲":"▼"):"↕")});
+    };
+  });
   zone.innerHTML="";zone.append(resume,t2,t);
 }
 $("bjour").onclick=entraineursDuJour;
@@ -1109,13 +1129,4 @@ async function montrerVideos(zone){
     d.append(choix);
     d.querySelector("p").textContent=(x.liste?x.liste+"\n\n":"")+(x.rapport||"بدون تقرير");
     d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+(x.src||x.id));if(blob){if(x.src){v.onloadedmetadata=()=>v.currentTime=x.debut;v.ontimeupdate=()=>{if(!v.paused&&v.currentTime>=x.fin&&v.currentTime<x.fin+1)v.pause()}}v.src=URL.createObjectURL(blob)}}};
-    d.querySelector("button").onclick=async()=>{if(!confirm("حذف هذا الفيديو من كل الخيول؟"))return;await majVideos(l=>l.filter(y=>y.id!==x.id));if(!x.src||!(await lireV("videos")).some(y=>y.src===x.src))await ecrireV("clip|"+(x.src||x.id));d.remove()};
-    (place||zone).append(d);
-    const v=d.querySelector("video");
-    v.addEventListener("loadedmetadata",()=>{if(!isFinite(v.duration)){v.currentTime=1e7;v.addEventListener("timeupdate",()=>v.currentTime=0,{once:true})}});
-    const moments=x.rapport.split("\n").map(l=>l.match(/^[\s*-]*@(\d+):(\d\d)\s+([\d ,،]+)/)).filter(Boolean).map(m=>({t:60*m[1]+ +m[2],ordre:m[3].split(/[ ,،]+/).filter(Boolean).map(Number)}));
-    if(x.liste){
-      const sel=document.createElement("select"),coche=document.createElement("input"),etq=document.createElement("label"),pts=x.fleches||{};
-      x.liste.split("\n").forEach(l=>{const [num,cheval]=l.split(" - ");sel.add(new Option("▼ "+(x.sansNum?"":num+" ")+cheval,num))});
-      if(x.nums?.[nom])sel.value=x.nums[nom];
-      const boit
+    d.querySelector("button").o
