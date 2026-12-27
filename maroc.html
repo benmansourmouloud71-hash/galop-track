@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V73 SOREC Historique &amp; Comparaison</title>
+<title>V74 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -14,6 +14,7 @@ textarea{min-height:110px}
 .wrap{overflow:auto;max-height:380px}
 table{width:100%;border-collapse:collapse;font-size:.85rem;white-space:nowrap}
 th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bdf8}
+[data-videos],.card[hidden]{display:none!important}
 </style></head><body>
 <div class="card"><h1>SOREC Historique &amp; Comparaison (V49)</h1>
 <label class="btn" for="pdf">Importer PDF</label><input id="pdf" type="file" accept=".pdf" multiple>
@@ -28,7 +29,7 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <div style="margin:8px 0"><button id="bjour">🎯 مدربو سباق اليوم</button><div id="ljour" style="overflow-x:auto"></div><button id="bentr">🏆 ترتيب المدربين</button> <label>أقل عدد مشاركات <input type="number" id="minentr" value="10" min="1" style="width:70px"></label><div id="lentr" style="overflow-x:auto"></div></div>
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
 <div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
-<div class="card"><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
+<div class="card" hidden><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
 <p><small>1) Comparer أولاً لتُرسل أسماء الخيول. 2) ضع مفتاحك (يُحفظ إذا ضغطت «حفظ المفتاح»). 3) اختر الفيديو، حدّد المقطع، ثم اضغط «قص وتحليل». يُرسل الفيديو إلى Google.</small></p>
 <div style="display:flex;gap:8px;margin-bottom:6px"><button id="gardercle">💾 حفظ المفتاح</button><button class="danger" id="oubliercle">🗑 حذف المفتاح المحفوظ</button></div><input type="password" id="cle" placeholder="مفتاح Gemini API" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px;margin-bottom:8px">
 <input type="text" id="modele" value="gemini-3.8-flash">
@@ -1128,5 +1129,4 @@ async function montrerVideos(zone){
     choix.onchange=async()=>{await majVideos(l=>l.map(y=>y.id===x.id?{...y,course:choix.value}:y));const f=zone.parentElement;zone.innerHTML="";f.querySelectorAll("[data-course]").forEach(c=>c.innerHTML="");await montrerVideos(zone)};
     d.append(choix);
     d.querySelector("p").textContent=(x.liste?x.liste+"\n\n":"")+(x.rapport||"بدون تقرير");
-    d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+(x.src||x.id));if(blob){if(x.src){v.onloadedmetadata=()=>v.currentTime=x.debut;v.ontimeupdate=()=>{if(!v.paused&&v.currentTime>=x.fin&&v.currentTime<x.fin+1)v.pause()}}v.src=URL.createObjectURL(blob)}}};
-    d.querySelector("button").o
+    d.ontoggle=async()=>{const v=d.querySelector("video");if(d.open&&!v.src){const blob=await lireV("clip|"+(x.src||x.id));if(blob){if(x.src){v.onloadedmetadata=()=>v.currentTime=x.debut;v.ontimeupdate=()=>{if(!v.paused&&v.currentTime>=x.fin&&v.currentTime<x.fin+1)v.pause()}}v.src=UR
