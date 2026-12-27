@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>V64 SOREC Historique &amp; Comparaison</title>
+<title>V66 SOREC Historique &amp; Comparaison</title>
 <style>
 body{margin:0;padding:12px;font-family:system-ui,sans-serif;background:#0f172a;color:#f8fafc}
 .card{background:#1e293b;border:1px solid #334155;border-radius:12px;padding:12px;margin:0 auto 12px;max-width:1200px}
@@ -25,6 +25,7 @@ th,td{border-bottom:1px solid #334155;padding:7px;text-align:left}th{color:#38bd
 <div class="card"><h2>Comparaison avant départ</h2>
 <label>📅 Date du jour <input type="date" id="jourj"></label>
 <textarea id="names" placeholder="Collez la liste : N°  Cheval  Jockey  Entraîneur"></textarea><button id="compare">Comparer</button><button class="danger" id="effacer">🗑 Effacer les partants (course suivante)</button>
+<div style="margin:8px 0"><button id="bentr">🏆 ترتيب المدربين</button> <label>أقل عدد مشاركات <input type="number" id="minentr" value="10" min="1" style="width:70px"></label><div id="lentr" style="overflow-x:auto"></div></div>
 <p id="podium" style="font-weight:700"></p><div class="wrap"><table><thead><tr id="tetes"></tr></thead><tbody id="cmp"></tbody></table></div>
 <div id="tabdist"></div><div id="vitesse"></div><div id="cmpfiche"></div><div id="cmpcom"></div></div>
 <div class="card"><h2>🎥 تحليل فيديو السباق (Gemini)</h2>
@@ -992,6 +993,26 @@ async function enregistrer(){
   }catch(err){ddire("❌ لم يُحفظ، قد يكون الفيديو كبيراً: "+(err?.message||err?.name||""))}
   $("dfile").value="";
 }
+
+function classerEntraineurs(){
+  const st={},dots={};
+  for(const f of Object.values(fiches))if(parseInt(f.dot))for(const n of Object.keys(f.rows))dots[n+"|"+dc(f.date)+"|"+f.lieu]=parseInt(f.dot);
+  for(const [n,h] of Object.entries(db))for(const r of h.races||[]){
+    const nom=String(r.entrain||"").trim(),k=normKey(nom),p=parseInt(r.post_part),dot=dots[n+"|"+court(r.date_iso,r.date)+"|"+r.hipp];
+    if(!k||nom==="-"||!p||!dot)continue;
+    const x=st[k]??={nom,n:0,v:0,s:0};x.n++;x.s+=dot/p;if(p===1)x.v++;
+  }
+  const min=+$("minentr").value||1,l=Object.values(st).filter(x=>x.n>=min).sort((a,b)=>b.s/b.n-a.s/a.n||b.n-a.n),zone=$("lentr"),top=l.length?l[0].s/l[0].n:1;
+  zone.innerHTML="";
+  if(!l.length){zone.textContent="لا توجد بيانات مدربين كافية.";return}
+  const t=document.createElement("table");t.dir="rtl";t.style.width="100%";
+  const ligne=(cases,balise)=>{const tr=t.insertRow();cases.forEach(c=>{const td=document.createElement(balise);td.textContent=c;td.style.padding="4px";tr.append(td)})};
+  ligne(["#","المدرب","متوسط الربح","%","فوز %","سباقات"],"th");
+  l.forEach((x,i)=>ligne([i+1,x.nom,Math.round(x.s/x.n),Math.round(100*x.s/x.n/top)+"%",Math.round(100*x.v/x.n)+"%",x.n],"td"));
+  zone.append(t);
+}
+$("bentr").onclick=()=>{if($("lentr").innerHTML||$("lentr").textContent)$("lentr").textContent="";else classerEntraineurs()};
+$("minentr").onchange=classerEntraineurs;
 
 // Vidéos dans la fiche de chaque cheval
 async function lireV(k){const s=await coffre("readonly");return new Promise((ok,ko)=>{const q=s.get(k);q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)})}
